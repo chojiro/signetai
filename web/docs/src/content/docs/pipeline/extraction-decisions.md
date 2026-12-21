@@ -95,8 +95,8 @@ Writes are bounded and ordered, not globally atomic:
 - The DB owner validates and applies them as background work in short steps: validation in slices of about 50 ms and one writer transaction per operation. Prompt hooks and recall run between those steps, so a large request does not stall them.
 - Each operation runs inside its own savepoint. A failed operation rolls back alone and does not stop later operations.
 - If a writer transaction fails after earlier transactions committed, the result has `retryable: true` and `retryFrom`, the index of the first uncommitted operation. Retry only that suffix.
-- If the daemon cannot confirm whether an operation committed, the result has `retryable: false` and `outcomeUnknown` instead of `retryFrom`. Check the graph before sending those operations again.
-- Flags are minted only after every operation has been validated, and the response lists each minted flag.
+- If the daemon loses a write's reply and cannot read its outcome back, the result has `retryable: false` and `outcomeUnknown` instead of `retryFrom`. Check the graph before sending those operations again.
+- Flags are minted in input order, after every operation has been validated, and the response lists each minted flag.
 
 See [`POST /api/dream/operations`](/api/knowledge-ontology/#post-apidreamoperations) for the request contract.
 
