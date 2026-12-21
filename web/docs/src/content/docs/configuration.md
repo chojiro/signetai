@@ -7,27 +7,19 @@ Signet reads operator configuration from `agent.yaml` in the workspace root. `si
 
 ## Config file
 
-The daemon's main loader uses the first file that exists in this order: `agent.yaml`, `AGENT.yaml`, `config.yaml`. That loader covers `embedding`, `search`, `memory`, `auth`, `network`, and `hooks`. Other readers use shorter lists ([#2363](https://github.com/Signet-AI/signetai/issues/2363)):
-
-- Inference routing, `git`, the agent roster, and startup migrations read `agent.yaml` or `AGENT.yaml` only.
-- Identity file selection and the CLI's `daemon.url` read `agent.yaml` only.
-- The startup check accepts `agent.yaml` or `config.yaml` as the workspace's configuration. On a case-sensitive file system, a workspace whose only config file is `AGENT.yaml` is reported as incomplete, and the daemon does not start.
-
-Name the file `agent.yaml`.
+Every reader uses `agent.yaml` in the workspace root. If the workspace instead has `AGENT.yaml` or `config.yaml`, the daemon, the startup check, and the CLI refuse to start or load it with an error naming the file and asking you to rename it to `agent.yaml`. They do not fall back to another name.
 
 ## Startup migrations
 
-Each time the daemon starts, it upgrades `agent.yaml` (or `AGENT.yaml`) in place before loading it. Each migration runs only when the file's top-level `configVersion` is below that migration's version. The current version is `9`. `config.yaml` is never migrated. A migration that fails is logged, and startup continues.
-
-A file that already has `configVersion: 0` or `configVersion: 1` is an exception. The first migration adds `configVersion: 2` above the old line instead of replacing it. Later migrations skip the file, the config loader rejects the duplicate key, and the daemon does not start. Back up the file, delete the old `configVersion` line, and start the daemon again ([#2387](https://github.com/Signet-AI/signetai/issues/2387)).
+Each time the daemon starts, it upgrades `agent.yaml` in place before loading it. The migrations run as one pass over the parsed YAML document, so they change only the exact keys listed below and keep comments and formatting. Only the steps newer than the file's top-level `configVersion` run. The pass then writes a single `configVersion` line with the current version, `9`, replacing any earlier one, and saves the original file as `agent.yaml.v<old version>.bak`. A file that is already at version `9` is not touched. `signet setup` writes `configVersion: 9`. If the file cannot be parsed, the daemon logs the error and continues to load the file as-is; the loader then reports the problem.
 
 The migrations:
 
-- move `embedding.baseUrl` to `embedding.base_url`
+- for files below version 2, set `true` on these keys when they are `false`: `memory.pipelineV2.semanticContradictionEnabled`, `graphEnabled`, `rerankerEnabled`, `autonomousEnabled`, `allowUpdateDelete`, `graph.enabled`, `reranker.enabled`, `autonomous.enabled`, and `search.rehearsal_enabled`. Other `enabled: false` keys, such as `memory.dreaming.enabled` and `memory.pipelineV2.hints.enabled`, are not changed.
+- convert targets with the retired `claude-code`, `codex`, `opencode`, or `kimi` executors under `inference.targets` or `inference.providers` to `executor: acpx` with the matching agent
 - move legacy provider and model settings into `inference` targets and workloads
 - remove retired synthesis, extraction-routing, and write-gate keys
-
-The first migration also rewrites some `false` values to `true`: `rehearsal_enabled`, `semanticContradictionEnabled`, `graphEnabled`, `rerankerEnabled`, `autonomousEnabled`, `allowUpdateDelete`, `agentFeedback`, and `enabled: false` after a `graph:`, `reranker:`, `autonomous:`, or `predictor:` key. That pattern can reach into the next block and turn its `enabled: false` into `true` ([#2168](https://github.com/Signet-AI/signetai/issues/2168)). `signet setup` does not write `configVersion`. If you disable any of these settings in a file without a `configVersion`, add `configVersion: 9` at the top of the file before the first start.
+- move `embedding.baseUrl` to `embedding.base_url`
 
 ## Validation
 
@@ -37,20 +29,21 @@ The daemon validates the file at startup and on every change:
 - Wrong values in `embedding`, `search`, `network`, and `auth` reject the file, as do invalid `memory.pipelineV2.reranker.device`, `reranker.onnxRuntimePath`, and `reranker.cudaLibraryPaths` values. For `embedding`, the check covers types and listed values; endpoint URL syntax is not validated. The error names the file and the first bad field. The accepted values are listed in [Embeddings and search](/configuration/workspace-identity/#embeddings-and-search), [Network binding](/daemon/#network-binding), and [Authentication](/auth/#auth-config-keys).
 - Retired keys reject the file. See [Retired keys](#retired-keys).
 - Out-of-range numbers under `memory.pipelineV2` and `memory.dreaming` are clamped. Most values of the wrong type use the default. See [Pipeline configuration](/configuration/pipeline/).
-- Unknown keys are ignored.
+- Unknown keys are ignored. Keys that Signet used to accept but no longer reads (for example `memory.pipelineV2.claudeCode`, `significance`, `modelRegistry`, `extraction.minConfidence`, `autonomous.allowUpdateDelete`, and `hooks.sessionStart.recencyBias`) log one warning naming the key.
 
-At startup, an invalid file stops the daemon with the error. A live change that fails validation is logged as `Rejected runtime config change`, and none of the reloads described below run. Endpoints that read the file on each request, including recall, remember, and the hooks, return errors until the file is valid again ([#2366](https://github.com/Signet-AI/signetai/issues/2366)). Fix the file promptly, or restore a backup.
+At startup, an invalid file stops the daemon with the error. While the daemon runs, it serves configuration from the last valid snapshot of the file. A live change that fails validation is logged as `Rejected runtime config change; keeping the last valid configuration`; recall, remember, the hooks, and inference routing keep using the previous valid configuration, and `GET /health` reports `status: degraded` with `config.valid: false` and the error until the file is valid again. Saving a valid file swaps in the new snapshot and clears the degraded state.
 
 ## When changes apply
 
-The daemon watches `agent.yaml`, `AGENT.yaml`, and `config.yaml`. When the file changes and passes validation, it:
+The daemon watches `agent.yaml`. When the file changes and passes validation, it:
 
+- replaces the configuration snapshot that request-time reads use
 - reloads `auth`
 - starts or stops telemetry to match `memory.pipelineV2.telemetryEnabled`
-- reloads the `inference` configuration (from `agent.yaml` or `AGENT.yaml` only)
+- reloads the `inference` configuration
 - re-syncs managed harness configuration
 
-Some settings are read again on each request or check, so they also apply without a restart:
+Some settings are read from the current snapshot on each request or check, so they also apply without a restart:
 
 - `search`
 - `hooks`
@@ -89,7 +82,7 @@ Change `memory.pipelineV2.paused` with `signet daemon pause` and `signet daemon 
 | `harnesses` | Harnesses whose managed configuration Signet syncs | [Harnesses](/harnesses/) |
 | `agents.roster` | Named agents and their memory read policies | [Memory and recall](/memory/#who-can-see-what) |
 | `git` | Workspace auto-commit and sync | [Operations API](/api/operations/) |
-| `configVersion` | Migration level, written by the daemon | [Startup migrations](#startup-migrations) |
+| `configVersion` | Migration level, written by `signet setup` and the daemon | [Startup migrations](#startup-migrations) |
 
 Environment variables can override some of these settings for one process. See [Environment variables](/configuration/environment/).
 
@@ -108,7 +101,7 @@ These keys reject the file. Remove them, then configure the replacement:
 | `memory.pipelineV2.writeGate`, `durability`, `writeGateEnabled`, `writeGateThreshold`, `writeGateContinuityDiscount` | None. Dreaming is the only semantic writer. |
 | `memory.pipelineV2.procedural.enrichOnInstall`, `enrichMinDescription` | None. Skill frontmatter is used as written. |
 
-The startup migrations remove many of these keys from a file whose `configVersion` is low enough. A key added after migration, or a key in `config.yaml`, is rejected.
+The startup migrations remove many of these keys from a file whose `configVersion` is low enough. A key added after migration is rejected.
 
 `search.alpha` is ignored, and the daemon logs one warning. Its presence changes the `search.min_score` default. See [Embeddings and search](/configuration/workspace-identity/#embeddings-and-search).
 

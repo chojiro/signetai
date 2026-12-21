@@ -177,7 +177,7 @@ All `/api/repair/*` routes need the `admin` permission. Use them for a diagnosed
 | `POST /api/repair/dead-memories/forget`  | Soft-delete the given IDs (up to 500) for one agent and return how many were forgotten and skipped. Pinned memories are skipped. |
 | `POST /api/repair/backfill-skipped`      | Retired. Returns 410; transcripts go straight to Dreaming.                                 |
 
-`GET /api/troubleshoot/commands` and `POST /api/troubleshoot/exec` (also `admin`) run a fixed list of `signet` CLI commands for the dashboard.
+`GET /api/troubleshoot/commands` and `POST /api/troubleshoot/exec` (also `admin`) run a fixed list of `signet` CLI commands for the dashboard. `daemon-stop` and `daemon-restart` do not run a CLI command: they hand the request to the daemon's lifecycle owner and stream `started`, then `accepted` with the `mode` (`stop`, `service-manager`, or `replacement`) or `error`. A replacement daemon waits up to 30 seconds for the old process to exit before it takes the workspace lock.
 
 ### Repair gate and audit
 

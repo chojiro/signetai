@@ -120,7 +120,7 @@ The identity mode is read from `capabilities.identity.mode`, then `identity.mode
 | `passthrough` | Identity files load at session start. The daemon does not sync harness identity files and removes stale ones it generated. |
 | `off` | No identity files load. `identity.enabled: false` also selects `off`. |
 
-Signet reads the `identity` block only from `agent.yaml` ([#2363](https://github.com/Signet-AI/signetai/issues/2363)). How identity is combined with memories at session start, and per-harness overrides, are covered in [Hooks and context injection](/configuration/hooks/).
+Signet reads the `identity` block from `agent.yaml`. How identity is combined with memories at session start, and per-harness overrides, are covered in [Hooks and context injection](/configuration/hooks/).
 
 ## Embeddings and search
 
@@ -149,7 +149,7 @@ embedding:
 | `onnxRuntimePath` | none | absolute path or `~/` path | `onnxruntime-node` package directory |
 | `costRates` | none | map of provider to USD per million input tokens | Embedding cost reporting. `cost_rates` is an alias. See [Telemetry](/analytics/). |
 
-When `provider` is omitted, the daemon uses `native` with its default model and ignores `model`, `dimensions`, `base_url`, and `api_key` ([#2364](https://github.com/Signet-AI/signetai/issues/2364)). Always set `provider`.
+When `provider` is omitted, the daemon uses `native` and still applies `model`, `dimensions`, `base_url`, and `api_key`.
 
 Changing the provider, model, or dimensions starts a staged index rebuild the next time the daemon starts. Recall keeps using the current index until the new one is ready. `GET /api/status` reports progress in `embedding.migration`.
 

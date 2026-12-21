@@ -188,7 +188,7 @@ After the restart, check `/health/ready` and the `version` field in `/health`. F
 
 There is no `signet daemon install` command. `signet daemon start` hands the daemon to the operating system's service manager when it can:
 
-- **macOS**: writes a per-workspace LaunchAgent, `~/Library/LaunchAgents/ai.signet.daemon.<hash>.plist`, with `RunAtLoad` and `KeepAlive`, and loads it with `launchctl`. launchd restarts the daemon if it exits and starts it at login. `signet daemon stop` unloads the job but leaves the plist in place, so launchd starts the daemon again at the next login. When the job is loaded but the daemon does not answer its health check, `signet daemon stop` prints that the agent will not respawn until `signet daemon start`; the next login still starts it ([#2382](https://github.com/Signet-AI/signetai/issues/2382)). Startup stderr goes to `~/Library/Logs/Signet/ai.signet.daemon.<hash>.startup.log`.
+- **macOS**: writes a per-workspace LaunchAgent, `~/Library/LaunchAgents/ai.signet.daemon.<hash>.plist`, with `RunAtLoad` and `KeepAlive`, and loads it with `launchctl`. launchd restarts the daemon if it exits and starts it at login. `signet daemon stop` unloads the job and removes the plist, so the daemon stays stopped across logins until `signet daemon start` writes it again. Startup stderr goes to `~/Library/Logs/Signet/ai.signet.daemon.<hash>.startup.log`.
 - **Linux**: runs the daemon as a transient systemd user unit named `signet-daemon-<pid>` through `systemd-run --user --collect`. The unit has no restart policy and is not started at boot. If `systemd-run` fails, the CLI starts a detached process instead. Startup stderr goes to `runtime/logs/startup.log` in the workspace.
 - **Other platforms**: the CLI starts a detached process.
 
@@ -199,7 +199,7 @@ signet daemon restart
 signet daemon status --json
 ```
 
-To start Signet at boot on Linux or under another supervisor, configure it to run one daemon per workspace, set `SIGNET_PATH`, `SIGNET_BIND`, and `SIGNET_PORT` explicitly, and check `/health/live` and `/health/ready` after each restart. Do not make `signet daemon start` the supervised command: it hands the daemon off or detaches it, so the supervisor cannot track the process, and it always uses port 3850. Signet has no documented foreground daemon command outside the Docker image, so the container is the supported way to run a supervised daemon today. In the Compose stack, keep `SIGNET_PORT` at 3850: the bundled Caddyfile proxies to `signet:3850`, so change that upstream too if you change the port. See [Daemon](/daemon/) and [Environment variables](/configuration/environment/).
+To start Signet at boot on Linux or under another supervisor, configure it to run one daemon per workspace, set `SIGNET_PATH`, `SIGNET_BIND`, and `SIGNET_PORT` explicitly, and check `/health/live` and `/health/ready` after each restart. Do not make `signet daemon start` the supervised command: it hands the daemon off or detaches it, so the supervisor cannot track the process. Signet has no documented foreground daemon command outside the Docker image, so the container is the supported way to run a supervised daemon today. In the Compose stack, keep `SIGNET_PORT` at 3850: the bundled Caddyfile proxies to `signet:3850`, so change that upstream too if you change the port. See [Daemon](/daemon/) and [Environment variables](/configuration/environment/).
 
 ## Security checklist
 

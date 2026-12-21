@@ -56,7 +56,7 @@ memory:
 
 `worker.maxLlmConcurrency` also sets the Pi agent worker thread limit: this value plus three for retained chat sessions. Dreaming runs no more concurrent passes than this limit.
 
-`SIGNET_MAX_LLM_CONCURRENCY` overrides `worker.maxLlmConcurrency` when it is a positive integer. When `agent.yaml` has no `memory.pipelineV2` block, the variable is ignored and the limit stays at 2 ([#2354](https://github.com/Signet-AI/signetai/issues/2354)). The variable must be in the daemon's environment. See [Where variables take effect](/configuration/environment/#where-variables-take-effect).
+`SIGNET_MAX_LLM_CONCURRENCY` overrides `worker.maxLlmConcurrency` when it is a positive integer. It applies whether or not `agent.yaml` has a `memory.pipelineV2` block. The variable must be in the daemon's environment. See [Where variables take effect](/configuration/environment/#where-variables-take-effect).
 
 ## Maintenance
 
@@ -71,7 +71,7 @@ The maintenance worker runs diagnostics on a timer and repairs what it finds. [W
 | `maintenanceIntervalMs` | `1800000` | 60000–86400000 | Time between maintenance cycles |
 | `maintenanceMode` | `execute` | `execute`, `observe` | `observe` logs recommendations without running repairs |
 
-`autonomous.allowUpdateDelete` is accepted but has no effect ([#2365](https://github.com/Signet-AI/signetai/issues/2365)).
+`autonomous.allowUpdateDelete` is no longer read. The daemon logs a warning when it is set.
 
 ### `repair`
 
@@ -149,7 +149,7 @@ The hints worker asks a model for questions a future query might use to find eac
 | `hints.max` | `5` | 1–10 | Hints requested per memory |
 | `hints.timeout` | `60000` | 5000–120000 | Model call deadline in ms |
 | `hints.poll` | `5000` | 1000–60000 | Delay between worker cycles in ms |
-| `hints.maxTokens` | `256` | 64–1024 | No effect. The worker always requests 1024 output tokens ([#2365](https://github.com/Signet-AI/signetai/issues/2365)). |
+| `hints.maxTokens` | `1024` | 64–8192 | Output token limit for each hints request |
 
 ## Reflections
 
@@ -203,18 +203,18 @@ Dreaming settings live under `memory.dreaming`, not `memory.pipelineV2`. [Dreami
 
 ## Keys with no effect
 
-The loader accepts these keys and clamps their values, but they do not change behavior: some are never read, some are read and then overridden, and some are only stored or reported ([#2365](https://github.com/Signet-AI/signetai/issues/2365)):
+These keys are no longer read. When one is present, the daemon logs one warning naming it, and the value has no effect:
 
-- `semanticContradictionEnabled` (reported in telemetry only) and `semanticContradictionTimeoutMs`
-- `extraction.strength`, `extraction.timeout`, `extraction.minConfidence`, `extraction.rateLimit`, `extraction.structuredOutput`
-- `claudeCode.allowApiKeyEnv`, `claudeCode.maxBudgetUsd`, `claudeCode.cooldownMs`
+- `semanticContradictionTimeoutMs`, `minFactConfidenceForWrite`, `allowUpdateDelete`, `workerPollMs`
+- `extraction.minConfidence`
+- `claudeCode.*`
 - `autonomous.allowUpdateDelete`
 - `procedural.minImportance`
 - `feedback.ftsWeightDelta`, `feedback.decayIntervalSessions`
+- `guardrails.contextBudgetChars`
 - `significance.*`
 - `modelRegistry.*`
 - `reflections.timeWindowHours`, `reflections.maxMemories`, `reflections.maxSummaries`
-- `hints.maxTokens`
 
 ## Verify
 

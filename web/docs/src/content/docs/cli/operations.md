@@ -94,8 +94,10 @@ signet daemon start --runtime bun-js
 | `--runtime <runtime>` | `compiled` (default) or `bun-js`. A different runtime than the running one stops the daemon first. `SIGNET_DAEMON_RUNTIME` sets the same value. |
 | `--daemon-js-path <path>` | Built `daemon.js` to run. Requires `bun-js`. See [Profile the daemon](/cli/profiling/). |
 
-- The daemon always starts on port 3850, even when `SIGNET_PORT` is set ([#2370](https://github.com/Signet-AI/signetai/issues/2370)).
-- On Linux the CLI starts the daemon with `systemd-run --user`; on macOS it writes a launchd job. Only a fixed set of environment variables reaches the daemon ([#2371](https://github.com/Signet-AI/signetai/issues/2371)). The list is in [Environment variables](/configuration/environment/).
+- The daemon starts on `SIGNET_PORT` when it is set, and on 3850 otherwise.
+- On Linux the CLI starts the daemon with `systemd-run --user`; on macOS it writes a launchd job. Every `SIGNET_*` variable and the harness location variables reach the daemon; see [Environment variables](/configuration/environment/).
+- `start` and `restart` check the requested runtime and daemon bundle before stopping a running daemon, so a bad `--runtime` or a missing bundle leaves the running daemon alone. `start` reports success only after the daemon answers its liveness check.
+- On macOS, `stop` unloads the launchd job and removes its LaunchAgent plist, so the daemon stays stopped across logins until `signet daemon start`.
 - Start fails when the workspace is missing or incomplete. Run `signet setup` first.
 
 ### `signet daemon restart`

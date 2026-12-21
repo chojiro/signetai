@@ -39,7 +39,6 @@ Admission is bounded:
 
 - Document ingestion allows two in-flight jobs across the daemon.
 - LLM calls share one semaphore. The limit defaults to 2 and is clamped to 1–256. Set it with `worker.maxLlmConcurrency`; a valid positive `SIGNET_MAX_LLM_CONCURRENCY` overrides it.
-- When `agent.yaml` has no `memory.pipelineV2` block, `SIGNET_MAX_LLM_CONCURRENCY` is ignored and the limit stays at 2 ([#2354](https://github.com/Signet-AI/signetai/issues/2354)).
 - Other workers use single-flight or bounded lifecycle handles. Queued work is observable, cancellable, and subject to its operation deadline.
 
 A few components run as separate, killable processes on purpose:

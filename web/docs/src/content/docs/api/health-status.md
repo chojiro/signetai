@@ -56,7 +56,7 @@ above for earlier responses). The `status` field carries the result:
 |---|---|
 | `shutting_down` | Shutdown has begun. |
 | `migrating` | The DB owner is running migrations. |
-| `degraded` | DB owner maintenance is closing or unavailable, `db` is `false`, the workspace is `missing` or `incomplete`, `databaseIntegrity.state` is `corrupt`, `unavailable`, or `degraded`, or `organizationMode.blocked` is `true`. |
+| `degraded` | DB owner maintenance is closing or unavailable, `db` is `false`, the workspace is `missing` or `incomplete`, the last `agent.yaml` edit was rejected (`config.valid` is `false`), `databaseIntegrity.state` is `corrupt`, `unavailable`, or `degraded`, or `organizationMode.blocked` is `true`. |
 | `healthy` | None of the above. |
 
 **Response fields**
@@ -71,6 +71,7 @@ above for earlier responses). The `status` field carries the result:
 | `organizationMode` | `{ requiresTeam, blocked, refusedMode }`. |
 | `remoteFeatures` | Remote host feature policy status string: `ignored`, `valid`, or `invalid(<reason>)`. |
 | `workspace` | `{ status, path, source, reasons }`, captured when the routes were mounted. `status` is `fresh`, `ready`, `missing`, or `incomplete`; `source` is `env`, `config`, or `default`. `GET /health/ready` re-checks the workspace on each request. |
+| `config` | `{ valid, error }` for the live `agent.yaml`. `valid` is `false` and `error` names the problem when the last edit was rejected; the daemon keeps serving the last valid configuration. `null` before the daemon opens its config. |
 | `db` | `true` when the DB owner state is `ready`, the database is ready, and the owner liveness sample is not stale. |
 | `workers.dreaming.registered` | `true` once the Dreaming worker is registered. It reports registration, not an active pass, and stays `false` while the pipeline is paused. |
 | `dbWriter` | Write queue pressure: `queued`, `maxQueue`, `oldestWaitMs`, `lastDurationMs`, `active`, `oldestOperation`, `rejected`, `cancelled`, `timedOut`, `lastQueueWaitMs`. `null` when unavailable. |
@@ -251,7 +252,7 @@ startup with the bootstrap body, and while the DB owner is retired.
 | `host`, `bindHost`, `networkMode`, `binding` | Network configuration. `networkMode` is `tailscale` when a non-loopback address is bound, otherwise `localhost`. `binding` has the same shape as in `GET /health`. |
 | `auth` | `{ hybridProxyDetected }`. |
 | `audit` | Audit runtime status. |
-| `agentId`, `agentsDir`, `agentCreatedAt` | Daemon agent and workspace. `agentCreatedAt` comes from `agent.created` in `agent.yaml` (or `AGENT.yaml` when `agent.yaml` is absent), or `null`. |
+| `agentId`, `agentsDir`, `agentCreatedAt` | Daemon agent and workspace. `agentCreatedAt` comes from `agent.created` in `agent.yaml`, or `null`. |
 | `memoryDb` | Whether the memory database file exists. |
 | `workspaceLayout` | Workspace layout status. |
 | `resources` | Same shape as in `GET /health`. |
@@ -390,9 +391,9 @@ Per-queue job counts, oldest dead jobs, and thresholds. Requires the
 - Each status count stops at 1,000. `completeness` is `truncated` when at
   least one status has more than 1,000 matching rows, `unknown` when the
   memory queue cannot be counted, and `exact` otherwise.
-- `thresholds` are the built-in defaults shown. The loader does not keep
-  `memory.pipelineV2.health.queue` from `agent.yaml`, so that block does not
-  override them ([#2447](https://github.com/Signet-AI/signetai/issues/2447)).
+- `thresholds` are the built-in defaults shown, overridden per key by
+  `memory.pipelineV2.health.queue` in `agent.yaml`. A threshold that is not a
+  non-negative number rejects the config file.
 - The `summary` queue and summary thresholds are kept for older clients and
   report no live work.
 - Returns `503 { "error": "..." }` when the snapshot cannot be read.

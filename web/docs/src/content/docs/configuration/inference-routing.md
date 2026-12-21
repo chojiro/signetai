@@ -138,13 +138,11 @@ and `fallbackTargets`. `signet route list` shows it like any other policy, and `
 warns that routing relies on it.
 
 A config error makes every routed call return `invalid-config` until it is fixed. Errors are a
-`defaultPolicy` that names a missing policy and an invalid `openrouter` block. Missing references
-elsewhere (a workload, policy, agent, or task class that names a route ref, policy, account, or task
-class that does not exist) are logged as warnings.
-
-A target that does not parse (for example `executor: acpx` without `agent`, or no model with a
-`model` value) is dropped without a warning; it does not appear in `signet route list`
-([#2377](https://github.com/Signet-AI/signetai/issues/2377)).
+`defaultPolicy` that names a missing policy, a workload `target` that names a missing route ref, and
+a target that does not parse (for example an invalid executor, `executor: acpx` without `agent`, no
+model with a `model` value, or an invalid `openrouter` block); the error names the target and the
+reason. Other missing references (a policy, agent, or task class that names a route ref, policy,
+account, or task class that does not exist) are logged as warnings.
 
 ### inference.accounts
 
@@ -185,9 +183,9 @@ Without one the target is blocked with `missing credential`.
 | `openrouter` | no | | OpenRouter options. See [OpenRouter](#openrouter). |
 | ACPX fields | for `acpx` | | See [ACPX targets](#acpx-targets). |
 
-A `local_only` task only runs on a target whose `kind` is `local`. A local `openai-compatible`
-server is inferred as `gateway`, so set `kind: local` on it to serve `local_only` tasks
-([#2380](https://github.com/Signet-AI/signetai/issues/2380)).
+A `local_only` task only runs on a target whose `kind` is `local`. `kind` and `privacy` are inferred
+together from the executor and endpoint: `ollama`, `llama-cpp`, and `openai-compatible` on a loopback
+or empty endpoint are `local`; a remote `openai-compatible` endpoint is `gateway`.
 
 #### Executors
 
@@ -201,8 +199,11 @@ server is inferred as `gateway`, so set `kind: local` on it to serve `local_only
 | `acpx` | A harness CLI through ACPX. See [ACPX targets](#acpx-targets). |
 | any other pi-ai provider id | That pi-ai provider. `GET /api/inference/catalog` lists the ids under `providers` and their models under `models`. |
 
-For a pi-ai provider id outside the first five, the `model` must exist in the pi-ai catalog for that
-provider; otherwise the target fails with `Unknown pi-ai model`. The provider family is the
+For a pi-ai provider id outside the first five, a `model` in the pi-ai catalog for that provider
+uses the catalog's transport and metadata. A model missing from the catalog is sent to the target's
+`endpoint` as an OpenAI-compatible request; without an `endpoint` the target fails with
+`Unknown pi-ai model`. A configured `endpoint` always wins over the catalog URL, and an endpoint
+that already has a path (such as `/api/paas/v4`) is used as written; only a bare host gets `/v1`. The provider family is the
 account's `providerFamily` when the target has an account, otherwise the executor.
 
 The `claude-code`, `codex`, `opencode`, `kimi`, and `command` executors are retired. See
@@ -229,7 +230,7 @@ For `executor: openrouter`, an `openrouter` block sets reasoning and OpenRouter 
 | Field | Meaning |
 |-------|---------|
 | `reasoning.enabled` | `true` requests `medium` reasoning, whatever the model's `reasoning` value. |
-| `reasoning.maxTokens` | Parsed but not sent ([#2379](https://github.com/Signet-AI/signetai/issues/2379)). |
+| `reasoning.maxTokens` | Sent to OpenRouter as `reasoning.max_tokens` and turns reasoning on. |
 | `provider.order`, `provider.only`, `provider.ignore` | Non-empty arrays of non-empty strings. |
 | `provider.allowFallbacks`, `provider.requireParameters` | JSON booleans. `"false"` is invalid. |
 | `provider.dataCollection` | `allow` or `deny`. |
@@ -277,7 +278,7 @@ All fields are optional. A task class tells the router what a kind of request ne
 |-------|---------|---------|
 | `reasoning` | `medium` | Required reasoning depth. Affects the score, not a gate. |
 | `toolsRequired` | | `true` blocks models with `toolUse: false`. |
-| `streamingPreferred` | | `true` blocks models without `streaming: true`. It is a requirement, not a preference ([#2381](https://github.com/Signet-AI/signetai/issues/2381)). |
+| `streamingPreferred` | | `true` ranks models with `streaming: true` higher. Models without it can still serve the task. |
 | `multimodalRequired` | | `true` blocks models without `multimodal: true`. |
 | `privacy` | `remote_ok` | Minimum target privacy. `local_only` also requires a target with kind `local`. |
 | `maxLatencyMs` | | Latency budget. Overrides the policy's. |
@@ -317,9 +318,8 @@ targets, routing is off and background model work has no provider.
 
 `aggregateRecall` cannot use an `acpx` target. ACPX candidates are removed for it.
 
-A `target` that names a missing route ref is a warning, not an error. The router then uses the
-policy's `fallbackTargets`; with the synthesized `default` policy that is every target
-([#2378](https://github.com/Signet-AI/signetai/issues/2378)).
+A `target` that names a missing route ref is a config error. The router does not fall back to
+another target for it.
 
 The Dashboard inference settings write targets named `background` and `aggregation`, bind
 `memoryExtraction` and `aggregateRecall` to them, and add a `default` policy when none exists.
@@ -476,9 +476,9 @@ automatic replacement.
 
 On startup the daemon runs one-time config migrations. One of them rewrites
 `inference.targets.*.executor` values `claude-code`, `codex`, `opencode`, and `kimi` to `acpx` with
-an `acpx: { agent: ... }` block. It runs only once per workspace: after the first start
-`configVersion` is past it, so a retired executor added later is not migrated on restart, even
-though the error message says a restart re-runs it ([#2376](https://github.com/Signet-AI/signetai/issues/2376)). Edit such targets by hand. See
+an `acpx: { agent: ... }` block. It also covers targets under `inference.providers`. It runs only once per workspace: after the
+first start `configVersion` is past it, so a retired executor added later is not migrated on
+restart, and the provider error says to reconfigure the target. Edit such targets by hand. See
 [Upgrading](/upgrading/).
 
 ## Inspect routes

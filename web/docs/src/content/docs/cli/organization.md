@@ -36,7 +36,7 @@ On Linux and macOS the daemon listens on a private Unix socket for its own works
 - The CLI uses the socket only if you own it, its mode is `0600`, and its directory is a real directory with mode `0700`. Otherwise the command fails with `local_socket_unsafe`.
 - `--socket <path>` selects a socket. If that socket is missing or unsafe, the command fails. It does not fall back to TCP.
 - `--no-socket` forces TCP.
-- `org convert` and `org password reset` ignore `--socket` and `--no-socket`. They use the default workspace's socket when it exists, and TCP otherwise. ([#2417](https://github.com/Signet-AI/signetai/issues/2417))
+- `org convert` and `org password reset` honor `--path`, `--socket`, and `--no-socket`: they talk to the selected workspace's socket, the socket you name, or TCP.
 - Windows has no socket. `--socket` fails there with `local_socket_unavailable`.
 
 ```bash
@@ -84,7 +84,7 @@ signet org convert --revert
 | `--legacy-keys <action>` | `assign` | `assign` or `revoke` existing API keys. |
 | `--host-feature <features...>` | none | Host features to keep available in the dashboard. |
 | `--backup-root <path>` | daemon default | Where the daemon writes the snapshot taken before conversion. |
-| `--path <path>` | active workspace | Where the CLI keeps conversion state. It does not choose the daemon: the command always talks to the [default workspace's](/configuration/workspace-identity/#workspace-selection) daemon. ([#2418](https://github.com/Signet-AI/signetai/issues/2418)) |
+| `--path <path>` | active workspace | Workspace to convert. The CLI keeps conversion state there and talks to that workspace's daemon. |
 | `--status` | | Show conversion and labeling progress, then exit. |
 | `--revert` | | Return to personal mode while you are the only user. |
 | `--no-wait` | | Return when the mode switches, without waiting for private labeling. |

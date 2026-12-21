@@ -73,7 +73,7 @@ Restart the daemon so it also picks up the network mode from step 1:
 signet daemon restart
 ```
 
-The daemon also reads `SIGNET_ADMIN_PASSWORD` and `SIGNET_ADMIN_PASSWORD_HASH` from its environment. On Linux with a systemd user session, and on macOS, `signet daemon start` launches the daemon through the service manager. Variables set only in the shell that runs `signet daemon start` are not forwarded to it ([#2371](https://github.com/Signet-AI/signetai/issues/2371)), though on Linux the systemd user manager's own environment still applies. Put the hash in `agent.yaml` there.
+The daemon also reads `SIGNET_ADMIN_PASSWORD` and `SIGNET_ADMIN_PASSWORD_HASH` from its environment. On Linux with a systemd user session, and on macOS, `signet daemon start` launches the daemon through the service manager. `signet daemon start` forwards `SIGNET_*` variables from its shell, including these two.
 
 ## 3. Sign in as the admin
 

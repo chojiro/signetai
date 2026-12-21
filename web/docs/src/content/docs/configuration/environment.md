@@ -10,8 +10,8 @@ Whitespace and empty-value handling vary by variable and by integration. Use the
 ## Where variables take effect
 
 - **Daemon.** The daemon reads its environment when it starts. Restart it after changing a daemon variable.
-- **Daemon started by `signet daemon start`.** On Linux the CLI starts the daemon with `systemd-run --user`, and on macOS it writes a launchd job. In both cases the CLI forwards only a fixed set of variables: `SIGNET_PATH`, `SIGNET_PORT` (always `3850`), `SIGNET_HOST`, `SIGNET_BIND`, `SIGNET_DAEMON_RUNTIME`, the four `SIGNET_TELEMETRY_*` variables, `HOME`, `XDG_CONFIG_HOME`, `CODEX_HOME`, `HERMES_HOME`, `KIMI_SHARE_DIR`, `KIMI_CODE_HOME`, and internal runtime variables. The macOS job also gets `SIGNET_DIR` and `SIGNET_DASHBOARD_DIR`. Other variables set only in the shell that runs `signet daemon start`, including log, credential, and provider variables, are not forwarded to the daemon ([#2371](https://github.com/Signet-AI/signetai/issues/2371)). On Linux, the environment of your systemd user manager still applies to the daemon. On Windows, or when `systemd-run` fails, the daemon inherits the full environment.
-- **Port.** `signet daemon start` always starts the daemon on port 3850, even when `SIGNET_PORT` is set ([#2370](https://github.com/Signet-AI/signetai/issues/2370)). To use another port, run the daemon directly with `SIGNET_PORT` set.
+- **Daemon started by `signet daemon start`.** On Linux the CLI starts the daemon with `systemd-run --user`, and on macOS it writes a launchd job. In both cases the CLI forwards every non-empty `SIGNET_*` variable from the shell, plus `HOME`, `XDG_CONFIG_HOME`, `CODEX_HOME`, `HERMES_HOME`, `KIMI_SHARE_DIR`, and `KIMI_CODE_HOME`. The launcher's own `SIGNET_PATH`, `SIGNET_PORT`, `SIGNET_HOST`, `SIGNET_BIND`, and runtime values override shell values. Other variables set only in that shell, such as provider API keys, are not forwarded. On Linux, the environment of your systemd user manager still applies to the daemon. On Windows, or when `systemd-run` fails, the daemon inherits the full environment.
+- **Port.** `signet daemon start` starts the daemon on `SIGNET_PORT` when it is set, and on 3850 otherwise.
 - **CLI.** Each `signet` command reads the environment of the shell that runs it.
 - **Generated harness config.** `signet sync`, `signet setup`, and `signet connector install` write some variables, such as the daemon URL, API key, agent ID, and hook timeouts, into the harness's own config files. Rerun `signet sync` after changing them. See [Remote harness connectors](/remote-connectors/).
 - **Runtime plugins.** The OpenCode, pi, Oh My Pi, OpenClaw, and Hermes Agent integrations read variables from the harness process each time they run.
@@ -30,10 +30,10 @@ The precedence among these is defined in [Workspace selection](/configuration/wo
 Exceptions:
 
 - Connectors that use Signet's shared workspace resolver skip a `SIGNET_PATH` or `SIGNET_WORKSPACE` that does not name an existing directory. They print a warning and use the next source instead. Standalone connector installers and the OpenCode plugin's offline identity fallback do not check: they use `SIGNET_PATH` as given.
-- Standalone connector installers (`npx @signetai/connector-<harness> install`) use `--path`, then `SIGNET_PATH`, then `~/.agents`. They do not read `SIGNET_WORKSPACE` or `workspace.json`, so pass `--path` to target any other workspace.
+- Standalone connector installers (`npx @signetai/connector-<harness> install`) use `--path`, then the shared workspace resolver: `SIGNET_PATH`, `SIGNET_WORKSPACE`, `workspace.json`, then `~/.agents`.
 - When `signet mcp` connects to a daemon on the same machine, it replaces `SIGNET_PATH` with the workspace that daemon reports.
-- The daemon's default log directory uses `SIGNET_PATH`, then `~/.agents`. It does not follow `SIGNET_WORKSPACE` or `workspace.json` ([#2373](https://github.com/Signet-AI/signetai/issues/2373)). `signet daemon start` always sets `SIGNET_PATH`, so this matters only when you run the daemon directly.
-- Queue diagnostics always use the default queue thresholds. Their repair actions read pipeline settings from `SIGNET_AGENTS_DIR`, then `AGENTS_DIR`, then `~/.agents/agent.yaml`, not from the selected workspace ([#1485](https://github.com/Signet-AI/signetai/issues/1485)).
+- The daemon's default log directory is under the selected workspace: `SIGNET_PATH`, then `SIGNET_WORKSPACE`, then `workspace.json`, then `~/.agents`.
+- Queue diagnostics read their thresholds and repair settings from the selected workspace's `agent.yaml`.
 
 ## Network and client connection
 

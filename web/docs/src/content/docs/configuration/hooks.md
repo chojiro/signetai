@@ -38,10 +38,10 @@ hooks:
 
 ## How the block loads
 
-- On every hook request, the daemon reads `hooks` from the first file that exists among `agent.yaml`, `AGENT.yaml`, and `config.yaml` in the workspace. A change applies to the next hook call without a restart.
+- Hooks read `hooks` from the daemon's current `agent.yaml` snapshot. A valid change applies to the next hook call without a restart.
 - Numbers may be written as numeric strings, and booleans as `"true"` or `"false"`. A value of the wrong type is ignored, and the default applies.
 - An unknown key directly under `hooks` logs a warning. Unknown keys inside `sessionStart`, `userPromptSubmit`, or `preCompaction` are ignored without a warning.
-- `hooks.sessionStart.query` and `hooks.preCompaction.maxSummaryChars` are parsed but have no effect ([#2369](https://github.com/Signet-AI/signetai/issues/2369)).
+- `hooks.sessionStart.query`, `hooks.sessionStart.recencyBias`, and `hooks.preCompaction.maxSummaryChars` are no longer read. The daemon logs a warning when one is set.
 
 ## sessionStart
 
@@ -53,7 +53,6 @@ hooks:
 | `candidatePoolLimit` | `100` | raised to at least `recallLimit` | How many scored candidates are kept for ranking |
 | `includeIdentity` | `true` | | Read identity files and `AGENTS.md` into the startup context |
 | `includeRecentContext` | `true` | | Include `MEMORY.md` working memory |
-| `recencyBias` | `0.7` | | Parsed, but session-start ranking does not use it ([#2347](https://github.com/Signet-AI/signetai/issues/2347)) |
 | `maxInjectTokens` | `12000` | values ≤ 0 become 1 | Token budget for the assembled payload before envelope framing; notices appended afterwards can push the final `inject` past it ([#2348](https://github.com/Signet-AI/signetai/issues/2348)) |
 | `sessionContinuityMaxEntries` | `15` | truncated to an integer, at least 0 | Records rendered in the Session Continuity section |
 | `sessionContinuityMaxTokens` | `3000` | at least 1 | Budget for the whole Session Continuity section |
@@ -88,7 +87,7 @@ Signet sets aside room for Session Continuity, active constraints, inherited sub
 | `maxInjectChars` | `500` (see below) | | Character budget for the rendered block, including its envelope |
 | `minScore` | `0.8` | clamped to 0–1 | Minimum recall score for a result to be injected |
 
-The `500` default applies only when the config file has no `hooks` block. If a `hooks` block exists and neither it nor the active [context profile](#context-profiles) sets `userPromptSubmit.maxInjectChars`, the budget is `memory.pipelineV2.guardrails.contextBudgetChars`, which defaults to `4000`. Any `hooks` setting switches the default, even an unrelated one such as `hooks.sessionStart.recallLimit` ([#2368](https://github.com/Signet-AI/signetai/issues/2368)). Set `maxInjectChars` explicitly to get a predictable budget.
+The `500` default applies whether or not the config file has a `hooks` block.
 
 Recall runs only after a direct entity hit, meaning the prompt contains the name or an alias of an entity the agent knows. Low-signal prompts skip the entity check. Results below `minScore` and model-written recall summaries are dropped. Each remaining result is added in rank order if the rendered block still fits within `maxInjectChars`; a result that does not fit is skipped. The recall deadline is `embedding.promptSubmitTimeoutMs`. When the request's credential is scoped to a project, recall is limited to that project.
 
@@ -102,7 +101,7 @@ Recall runs only after a direct entity hit, meaning the prompt contains the name
 | `includeRecentMemories` | `true` | | Append recent memories to the prompt |
 | `memoryLimit` | `5` | truncated to an integer, 0–50 | How many recent memories to append |
 
-Recent memories for this prompt are ranked by a fixed mix of 10% importance and 90% recency. `recencyBias` does not change it.
+Recent memories for this prompt are ranked by a fixed mix of 10% importance and 90% recency.
 
 ## Context profiles
 

@@ -19,7 +19,7 @@ signet daemon logs
 
 `signet start`, `stop`, `restart`, `pause`, `resume`, and `logs` are top-level aliases that take the same options. Options for each command are in [Daemon commands](/cli/operations/#daemon-commands).
 
-- `start` does nothing if a daemon is already running for the workspace, unless the requested runtime (from `--runtime` or `SIGNET_DAEMON_RUNTIME`) differs from the running one, or you pass `--daemon-js-path`; then it stops the running daemon first. It looks for a `bun-js` bundle only after that stop, so if automatic discovery finds none, `start` fails and leaves the daemon stopped ([#2517](https://github.com/Signet-AI/signetai/issues/2517)). When it launches a daemon, it reports success only after the daemon answers `/health/live` and then `/health/ready` reports `ready`. It fails if the daemon process exits or reports no startup progress for too long, and prints the last lines of the startup log. When no runtime is requested, if a daemon process exists but has not yet answered `/health/live`, `start` reports success without checking readiness, so automation should check `/health/ready` itself ([#2498](https://github.com/Signet-AI/signetai/issues/2498)).
+- `start` does nothing if a daemon is already running for the workspace, unless the requested runtime (from `--runtime` or `SIGNET_DAEMON_RUNTIME`) differs from the running one, or you pass `--daemon-js-path`; then it stops the running daemon first. It resolves the runtime and bundle before that stop, so a missing bundle fails `start` and leaves the running daemon alone. When it launches a daemon, it reports success only after the daemon answers `/health/live` and then `/health/ready` reports `ready`. It fails if the daemon process exits or reports no startup progress for too long, and prints the last lines of the startup log. When a daemon process already exists, `start` still waits for it to answer before reporting success.
 - `start` refuses a workspace whose status is `missing` or `incomplete`; see [Workspace state](#workspace-state).
 - `stop` stops every daemon process it can attribute to the workspace and removes the PID file. On macOS it also unloads the launchd job so that launchd does not start the daemon again.
 - `pause` and `resume` set the saved pipeline pause setting. With the daemon running, they apply it through the API without stopping the daemon. If that request fails or returns `401`, `403`, or `404`, they save the setting and restart the daemon instead.
@@ -44,7 +44,7 @@ Response fields are in [Health and status API](/api/health-status/).
 
 ## Network binding
 
-The daemon listens on port `3850`. A daemon you run directly reads `SIGNET_PORT`, but `signet daemon start` always starts it on `3850` ([#2370](https://github.com/Signet-AI/signetai/issues/2370)). `SIGNET_BIND` sets the listen address. `SIGNET_HOST` is the host the daemon and CLI use for local calls. `SIGNET_PATH` selects the workspace. Defaults and precedence for these variables are in [Network and client connection](/configuration/environment/#network-and-client-connection).
+The daemon listens on port `3850`. `SIGNET_PORT` changes it, both for a daemon you run directly and for `signet daemon start`. `SIGNET_BIND` sets the listen address. `SIGNET_HOST` is the host the daemon and CLI use for local calls. `SIGNET_PATH` selects the workspace. Defaults and precedence for these variables are in [Network and client connection](/configuration/environment/#network-and-client-connection).
 
 `network.mode` in `agent.yaml` is `localhost` (the default) or `tailscale`. Any other value rejects the file. `localhost` listens on `127.0.0.1` only.
 
@@ -75,7 +75,7 @@ signet daemon restart --runtime bun-js
 SIGNET_DAEMON_RUNTIME=compiled signet daemon restart
 ```
 
-- Only `compiled` and `bun-js` are accepted. The CLI rejects any other value before it launches a daemon, and a daemon started directly with an invalid value exits with an error. `restart` checks `SIGNET_DAEMON_RUNTIME` only after it stops the running daemon, so an invalid value leaves the daemon stopped until you fix the value and start it again ([#2517](https://github.com/Signet-AI/signetai/issues/2517)).
+- Only `compiled` and `bun-js` are accepted. The CLI rejects any other value before it launches a daemon, and a daemon started directly with an invalid value exits with an error. `restart` checks the runtime and bundle before it stops the running daemon, so an invalid value leaves the running daemon alone.
 - `bun-js` needs a complete bundle: `daemon.js`, its worker bundles, the dashboard, the skills directory, its external dependencies, and the tokenizer WASM asset. If automatic discovery finds no complete bundle, start fails. A bundle selected with `SIGNET_DAEMON_JS_PATH` or `SIGNET_DIR` is not checked for completeness before launch. It does not fall back to TypeScript source or to the compiled executable.
 - After startup finishes, the running runtime is reported as `runtime` by `/health`, `/health/live`, `/health/ready`, and `/api/status`.
 
@@ -109,7 +109,7 @@ Automate against these endpoints, not the dashboard.
 Runtime state lives in the workspace runtime directory: `runtime/` in the workspace, or `.daemon/` in a workspace that still uses the v1 layout. It holds the PID file (`pid`), the lifecycle record (`lifecycle.json`), and the `logs/` directory.
 
 - Daemon logs are JSON lines in `logs/signet-YYYY-MM-DD.log`. A file is renamed with a timestamp suffix when it passes 10 MB; after each rotation only the five newest log files are kept.
-- `SIGNET_LOG_FILE` writes to one file instead, without rotation. `SIGNET_LOG_DIR` changes the log directory. When `signet daemon start` launches the daemon through systemd on Linux or launchd on macOS, it does not pass these variables to the daemon ([#2371](https://github.com/Signet-AI/signetai/issues/2371)); the detached-process fallback inherits them. See [Environment variables](/configuration/environment/#runtime-and-daemon-process).
+- `SIGNET_LOG_FILE` writes to one file instead, without rotation. `SIGNET_LOG_DIR` changes the log directory. `signet daemon start` passes them to the daemon on every launch path. See [Environment variables](/configuration/environment/#runtime-and-daemon-process).
 - Startup output goes to `logs/startup.log` on Linux and other platforms, and to `~/Library/Logs/Signet/<label>.startup.log` on macOS. Check it when the daemon exits before it can log.
 
 ```bash
