@@ -956,7 +956,11 @@ attempt of the pass, including attempts that failed and passes that failed,
 or are `null` when no attempt reported usage. `tokensCost` is the money the
 pass was billed: provider-reported cost for `api` and `gateway` accounts,
 `0` for `subscription_session` accounts and local targets, and `null` when a
-metered attempt reported no cost. `inferenceTargets` lists each attempt in
+metered attempt reported no cost. While a pass runs on a Pi agent target, its
+counters hold what it has spent so far, refreshed after each model turn at most
+every 15 seconds, so a pass that a daemon crash leaves `failed` keeps the spend
+it had reached. ACPX targets report usage only when their run ends.
+`inferenceTargets` lists each attempt in
 order with `targetRef`, `account`, `kind` (the account kind that paid for it),
 `ok`, `tokens`, and its billed `cost`; it is `null` for passes recorded before
 version 202 and for passes that ended before calling a model. Older passes
