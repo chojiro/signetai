@@ -3,7 +3,7 @@ title: "Secrets"
 description: "Store and use sensitive values without writing them into configuration or prompts."
 ---
 
-Signet secrets use a shared encrypted store in `@signet/core`. Local read, put, list, has, and delete commands can access that store directly when the daemon is not running. The CLI and API deliberately expose names and status, not raw stored values.
+Signet secrets use a shared encrypted store in `@signet/core`. Local read, put, list, has, and delete commands can access that store directly when the daemon is not running. While a daemon is running, `signet secret put` and `signet secret delete` always go through it, even when the CLI cannot reach the native keyring. If the daemon rejects the change, the command fails; it never writes the store directly behind a running daemon. The CLI and API deliberately expose names and status, not raw stored values.
 
 ## Basic commands
 
