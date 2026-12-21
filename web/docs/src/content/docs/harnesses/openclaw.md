@@ -23,7 +23,7 @@ signet setup --non-interactive --harness openclaw
 
 On an existing workspace this keeps your other settings and configures OpenClaw. If OpenClaw has only the legacy hook enabled, setup keeps the [legacy hook path](#legacy-hook-path) and installs no plugin; run `signet sync` to move to the plugin. On a fresh setup, `--openclaw-runtime-path legacy` selects the [legacy hook path](#legacy-hook-path) and `--configure-openclaw-workspace` sets OpenClaw's workspace to the Signet workspace. See [Headless setup](/getting-started/setup/#headless-setup) for the other flags.
 
-`signet connect openclaw` writes the same OpenClaw config entries, always sets OpenClaw's workspace, and stores the connector target. On a fresh setup it does not install the plugin package ([#2491](https://github.com/Signet-AI/signetai/issues/2491)). Run the `signet setup` command above after it. See [`signet connect`](/cli/integrations-security/#signet-connect-signet-disconnect-and-signet-connector) for its flags.
+`signet connect openclaw` writes the same OpenClaw config entries, installs the plugin package, always sets OpenClaw's workspace, and stores the connector target. If the plugin package cannot be installed, the connect fails and Signet removes what it wrote. See [`signet connect`](/cli/integrations-security/#signet-connect-signet-disconnect-and-signet-connector) for its flags.
 
 Restart OpenClaw after either command.
 
@@ -45,7 +45,7 @@ Signet patches every OpenClaw config file it finds. It looks in `$OPENCLAW_CONFI
 | `hooks.internal.entries.signet-memory.enabled` | `false` on the plugin path, `true` on the legacy path |
 | `agents.defaults.workspace` | The Signet workspace. `signet connect` always sets it; `signet setup` sets it only when asked |
 
-Before each write, Signet tries to save the previous configuration as `<config>.signet-backup`. Keep the backup as private as the config itself. It can leave out Signet's own plugin credentials. After you restore it, run `signet connect openclaw` to add them back; this also sets the Signet workspace and plugin settings again. If the backup fails, the config write still goes ahead without a warning ([#2523](https://github.com/Signet-AI/signetai/issues/2523)). Signet also renames an old `signet-memory` plugin entry to `signet-memory-openclaw` and moves a top-level `signet.daemonUrl` into the plugin config. On the plugin path, Signet then replaces that value with the daemon URL it connects to, so check `config.daemonUrl` after migrating.
+Before each write, Signet saves the previous file, minus any Signet API keys or tokens, in the connector's install ledger in the workspace. If the backup cannot be saved, the config is not written. Signet also renames an old `signet-memory` plugin entry to `signet-memory-openclaw` and moves a top-level `signet.daemonUrl` into the plugin config. On the plugin path, Signet then replaces that value with the daemon URL it connects to, so check `config.daemonUrl` after migrating.
 
 Signet writes `HOOK.md`, `handler.js`, `package.json`, and `MIGRATION.md` to `<workspace>/hooks/agent-memory/` on every install. These files serve only the legacy hook path. If the workspace `AGENTS.md` has an old Signet-generated block, Signet removes it.
 
@@ -118,9 +118,9 @@ In every OpenClaw config file, this:
 - sets `agents.defaults.memorySearch.enabled` back to `true`
 - removes `signet-memory-openclaw` from `plugins.allow`
 
-It removes `HOOK.md`, `handler.js`, and `package.json` from `~/.agents/hooks/agent-memory/`, even when your workspace is elsewhere, and it leaves `MIGRATION.md` ([#2492](https://github.com/Signet-AI/signetai/issues/2492)). It then deletes the stored connector credential, if any, and requests its revocation.
+It removes the four hook files from `<workspace>/hooks/agent-memory/` and the extension link Signet created. A config file Signet changed and you have not edited since is restored to its earlier bytes. It then deletes the stored connector credential, if any, and requests its revocation.
 
-It leaves the global plugin package, the extension link, `plugins.load.paths`, `agents.defaults.workspace`, and the `.signet-backup` files. Memories and transcripts stay in Signet. Session evidence that has not been uploaded is kept unless you pass `--purge-outbox`.
+It leaves the global plugin package and `agents.defaults.workspace`. Memories and transcripts stay in Signet. Session evidence that has not been uploaded is kept unless you pass `--purge-outbox`.
 
 ## Troubleshooting
 
@@ -128,7 +128,7 @@ It leaves the global plugin package, the extension link, `plugins.load.paths`, `
 
 **Setup stops with "OpenClaw workspace is linked to this Signet path without an origin remote".** When OpenClaw uses the Signet workspace, headless setup wants that workspace protected. Add a git `origin` remote to the workspace, or run setup again with `--create-local-backup` to take a local snapshot first, or with `--allow-unprotected-workspace` to continue without one.
 
-**OpenClaw cannot find the plugin.** If you used `signet connect openclaw`, run `signet setup --non-interactive --harness openclaw` to install the package. After a failed package install, Signet waits 10 minutes before it tries again. A warning that the package is missing `dist/index.js` means the published package was not built; it cannot be fixed locally.
+**OpenClaw cannot find the plugin.** Run `signet connect openclaw` again to reinstall the package. After a failed package install, Signet waits 10 minutes before it tries again. A warning that the package is missing `dist/index.js` means the published package was not built; it cannot be fixed locally.
 
 **`signet doctor` reports a dual-system conflict.** The legacy hook and the plugin are both enabled. Run `signet setup --non-interactive --harness openclaw`, or set `hooks.internal.entries["signet-memory"].enabled` to `false` in the OpenClaw config.
 

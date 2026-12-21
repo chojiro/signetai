@@ -200,6 +200,4 @@ The notifications endpoint accepts `SessionStart` and `UserPromptSubmit` for eve
 | [Muse Code](/harnesses/muse-code/) | None | Hook delivery only |
 | [Gemini CLI](/harnesses/gemini/) | None. The connector installs no hooks; `GEMINI.md` tells the model to check `agent_message_inbox` each turn | No wake |
 
-Kimi's connector installs its session-start and prompt-submit hooks with a `--kimi-json` flag that `signet hook` does not accept, so those two hooks fail before they reach the daemon ([#2350](https://github.com/Signet-AI/signetai/issues/2350)).
-
 To build a new integration, start with the [Sessions and hooks API](/api/sessions-hooks/) and [Develop a harness integration](/harnesses/develop/).

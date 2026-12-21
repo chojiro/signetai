@@ -3,9 +3,7 @@ title: "Kimi Code (Kimi CLI)"
 description: "Connect Signet to Kimi Code with hook entries in config.toml and an MCP server in mcp.json."
 ---
 
-The Kimi connector adds Signet lifecycle hooks to Kimi's `config.toml`, registers the Signet MCP server in Kimi's `mcp.json`, and links the workspace skills into the Kimi home. The hooks are meant to give each Kimi session Signet context at session start and recall on each prompt, and to close the session at session end. MCP tools let the agent search and save memory when it decides to.
-
-The session-start and prompt-submit hooks do not work today. Signet installs them with a `--kimi-json` flag that `signet hook` does not accept, so they exit with an error before they reach the daemon ([#2350](https://github.com/Signet-AI/signetai/issues/2350)). Until that is fixed, Kimi sessions get no automatic context or recall, and prompts are not recorded. Signet also installs a `SessionEnd` hook and an MCP server entry.
+The Kimi connector adds Signet lifecycle hooks to Kimi's `config.toml`, registers the Signet MCP server in Kimi's `mcp.json`, and links the workspace skills into the Kimi home. The hooks give each Kimi session Signet context at session start and recall on each prompt, printed as plain text that Kimi adds to the conversation, and close the session at session end. MCP tools let the agent search and save memory when it decides to.
 
 The Kimi connector installs no turn hook, so Signet does not record replies as they happen. The hooks never write memories; [Dreaming](/pipeline/) decides later what becomes memory.
 
@@ -53,8 +51,8 @@ Each command starts with the resolved Signet launcher, shown here as `signet`.
 
 | Event | Command | Timeout |
 |---|---|---|
-| `SessionStart` | `signet hook session-start -H kimi --kimi-json` | session-start budget + 5 s (20 s by default) |
-| `UserPromptSubmit` | `signet hook user-prompt-submit -H kimi --kimi-json` | prompt-submit budget + 2 s (7 s by default) |
+| `SessionStart` | `signet hook session-start -H kimi` | session-start budget + 5 s (20 s by default) |
+| `UserPromptSubmit` | `signet hook user-prompt-submit -H kimi` | prompt-submit budget + 2 s (7 s by default) |
 | `SessionEnd` | `signet hook session-end -H kimi` | 30 s |
 
 The hook commands carry no daemon URL or credential. `signet hook` uses the target and key stored for Kimi when you connected.
@@ -107,8 +105,6 @@ signet disconnect kimi
 Disconnect removes the Signet `[[hooks]]` blocks from `config.toml`, `mcpServers.signet` from `mcp.json`, and the skill links that point into the workspace. Your own files and links in the Kimi home, including a `skills` directory, stay. Captured session evidence stays. Add `--purge-outbox` to also delete session evidence that has not been delivered yet.
 
 ## Troubleshooting
-
-**No Signet context in Kimi sessions.** This is [#2350](https://github.com/Signet-AI/signetai/issues/2350): `signet hook` rejects the `--kimi-json` flag, so the session-start and prompt-submit hooks exit with an error.
 
 **The hooks went to the wrong Kimi home.** The connector picks the home from `KIMI_SHARE_DIR`, `KIMI_CODE_HOME`, and which of `~/.kimi` and `~/.kimi-code` exist. Disconnect, set the variable Kimi uses, and connect again.
 

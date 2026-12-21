@@ -39,14 +39,14 @@ Each command starts with the resolved Signet launcher, shown here as `signet`. O
 
 | Event | Command | Timeout |
 |---|---|---|
-| `SessionStart` | `signet hook session-start -H claude-code --project "$(pwd)"` | session-start budget + 5 s (20 s by default) |
-| `SessionStart` | `signet hook wake -H claude-code --project "$(pwd)"`, with `asyncRewake: true` | 3600 s |
-| `UserPromptSubmit` | `signet hook user-prompt-submit -H claude-code --project "$(pwd)"` | prompt-submit budget + 5 s (10 s by default) |
-| `PreToolUse` | `signet hook notifications -H claude-code --hook PreToolUse --project "$(pwd)" --hook-json` | prompt-submit budget + 5 s (10 s by default) |
-| `PreCompact` | `signet hook pre-compaction -H claude-code --project "$(pwd)"` | 10 s |
+| `SessionStart` | `signet hook session-start -H claude-code` | session-start budget + 5 s (20 s by default) |
+| `SessionStart` | `signet hook wake -H claude-code`, with `asyncRewake: true` | 3600 s |
+| `UserPromptSubmit` | `signet hook user-prompt-submit -H claude-code` | prompt-submit budget + 5 s (10 s by default) |
+| `PreToolUse` | `signet hook notifications -H claude-code --hook PreToolUse --hook-json` | prompt-submit budget + 5 s (10 s by default) |
+| `PreCompact` | `signet hook pre-compaction -H claude-code` | 10 s |
 | `SessionEnd` | `signet hook session-end -H claude-code` | 15 s |
 | `Stop` | `signet hook stop -H claude-code`, with `async: true` | none |
-| `Stop` | `signet hook wake -H claude-code --project "$(pwd)"`, with `asyncRewake: true` | 3600 s |
+| `Stop` | `signet hook wake -H claude-code`, with `asyncRewake: true` | 3600 s |
 
 Signet recognizes its own entries as a `hook <name> -H claude-code` command run by the Signet CLI: a `signet` executable, or Node.js or Bun running `signet.js`. A command from another tool that only mentions a Signet path is not treated as Signet's. Each install removes the old Signet entries and adds new ones after your own groups on each event. Hooks you added stay in place.
 

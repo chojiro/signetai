@@ -408,13 +408,13 @@ needs the body `{ "confirm": true }`; otherwise it returns `400` with
 
 ### POST /api/harnesses/regenerate
 
-Run `$SIGNET_WORKSPACE/scripts/generate-harness-configs.py` with Python 3 to
-rebuild harness config files. Times out after 10 seconds.
+Rebuild the generated identity file for each connected harness that reads one
+(Gemini, Forge, and OpenCode) from the workspace `AGENTS.md` and identity files.
+A file Signet did not generate is left unchanged. When identity is not
+managed, generated files are removed instead.
 
 **Response:** `{ "success": true, "message": "Configs regenerated successfully", "output": "..." }`.
-
-**Errors:** `404` if the script does not exist. `500` if Python 3 is not found
-or the script fails.
+`output` lists the files written or removed, one per line.
 
 ## GraphIQ
 
