@@ -172,11 +172,13 @@ request time. An account whose `providerFamily` is an OAuth provider also uses O
 Without one the target is blocked with `missing credential`.
 
 A ChatGPT account signed in through `openai-codex` does not offer every model in the bundled
-`openai-codex` catalog. Signet reads the account's own model list from ChatGPT (cached for 15
-minutes) and blocks a target whose model the account does not list, with the reason shown in
-`signet route doctor`. When the list cannot be read, the target stays usable and doctor warns that
-the model is unverified. A target whose provider rejects its model at request time is blocked for
-15 minutes the same way.
+`openai-codex` catalog. Signet reads the account's own model list from ChatGPT with the same client
+identity its inference requests use. It loads the list in the background after sign-in and on status
+checks, caches it for 15 minutes, and never makes routing wait for it. `signet route doctor`, the
+status API, and the dashboard warn about a target whose model the account does not list, or whose list
+could not be read. The list alone never blocks a target: ChatGPT can accept a model it does not list.
+When the provider rejects a target's model at request time, Signet blocks that target for 15 minutes
+and doctor reports it as broken with the provider's message.
 
 ### inference.targets
 
@@ -496,7 +498,7 @@ though the error message says a restart re-runs it ([#2376](https://github.com/S
 |---------|------|
 | `signet route list` | Shows policies, task classes, workload bindings, targets, and runtime health. `--json` for raw output. |
 | `signet route status` | Same output as `list`. |
-| `signet route doctor` | Lists unavailable route refs with the reason, including a model the signed-in ChatGPT account does not offer. Warns about ACPX targets with agent-managed model selection, models that could not be checked against the signed-in account, targets whose last request in the past hour failed, and routing that relies on the synthesized `default` policy. Exits 1 in text mode when a route ref is unavailable. With `--json` it reports the same issues but exits 0 ([#2384](https://github.com/Signet-AI/signetai/issues/2384)). |
+| `signet route doctor` | Refreshes status, then lists unavailable route refs with the reason, including a model the provider rejected at request time. Warns about ACPX targets with agent-managed model selection, models the signed-in account does not list or that could not be checked against it, targets whose last request in the past hour failed, and routing that relies on the synthesized `default` policy. Exits 1 in text mode when a route ref is unavailable. With `--json` it reports the same issues but exits 0 ([#2384](https://github.com/Signet-AI/signetai/issues/2384)). |
 | `signet route explain <prompt>` | Dry-runs a decision and shows each candidate's reasons and blocks. Options: `--agent`, `--task-class`, `--operation` (default `interactive`), `--privacy`, `--policy`, `--target`, `--refresh`, `--debug`, `--json`. |
 | `signet route test <prompt>` | Runs a real routed prompt. Same options as `explain`, plus `--max-tokens` and `--timeout <ms>` (up to 600000). |
 | `signet route pin <targetRef>` | Writes `inference.agents.<agent>.pinnedTargets.<taskClass>`. `--agent` and `--task-class` default to `default`. |

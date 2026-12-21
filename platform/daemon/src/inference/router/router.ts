@@ -21,6 +21,7 @@ import type {
 } from "@signet/core";
 import {
 	allTargetRefs,
+	attemptAsync,
 	isLocalInferenceEndpoint,
 	parseRoutingConfig,
 	parseRoutingTargetRef,
@@ -30,7 +31,15 @@ import {
 	routingTelemetryAttribution,
 	validateRoutingReferences,
 } from "@signet/core";
-import { type AccountModelAccess, checkAccountModel, resetAccountModelCache } from "../providers/account-models";
+import {
+	type AccountModelAccess,
+	type AccountModelList,
+	accountModelAccess,
+	accountModelListApplies,
+	peekCodexAccountModels,
+	refreshCodexAccountModels,
+	resetAccountModelCache,
+} from "../providers/account-models";
 import { isOAuthProvider, resolveOAuthCredential } from "../providers/oauth";
 import { type ResolvedInferenceCredential, createRoutingProvider } from "./provider-factory";
 import { logger } from "../../runtime/logging/logger";
@@ -415,7 +424,6 @@ export class InferenceRouter {
 	private readonly providerCache = new Map<string, Promise<StreamCapableLlmProvider>>();
 	private readonly observedTargetState = new Map<string, ObservedRuntimeOverride>();
 	private readonly observedAccountState = new Map<string, ObservedRuntimeOverride>();
-	private readonly modelAccess = new Map<string, AccountModelAccess>();
 	private readonly recentFailures = new Map<string, { readonly at: number; readonly error: string }>();
 	private providerCacheSignature: string | null = null;
 	private lastValidationSignature: string | null = null;
@@ -940,20 +948,6 @@ export class InferenceRouter {
 						unavailableReason: `missing credential${target.account ? ` for ${target.account}` : ""}`,
 					};
 				}
-				const access =
-					oauthCredentialAccount && account
-						? await checkAccountModel(account.providerFamily, credential.apiKey, model.model)
-						: undefined;
-				if (access) this.modelAccess.set(targetRef, access);
-				if (access?.state === "unsupported") {
-					return {
-						available: false,
-						health: "blocked",
-						circuitOpen: false,
-						accountState: "ready",
-						unavailableReason: access.reason,
-					};
-				}
 			}
 			const provider = await this.createProvider(loaded, parsed.value.targetId, parsed.value.modelId);
 			const available = await provider.available();
@@ -977,7 +971,6 @@ export class InferenceRouter {
 
 	invalidateCredentialState(): void {
 		resetAccountModelCache();
-		this.modelAccess.clear();
 		this.providerCache.clear();
 		this.observedTargetState.clear();
 		this.observedAccountState.clear();
@@ -1786,6 +1779,7 @@ export class InferenceRouter {
 		const loaded = await this.loadConfig(refresh);
 		if (!loaded.ok) return loaded;
 		const snapshot = await this.runtimeSnapshot(loaded.value, refresh);
+		const modelAccess = await this.accountModelAccess(loaded.value.config, refresh);
 		const targetRefs = allTargetRefs(loaded.value.config);
 		const failureCutoff = Date.now() - RECENT_FAILURE_TTL_MS;
 		const accounts = Object.fromEntries(
@@ -1850,12 +1844,7 @@ export class InferenceRouter {
 				agents: Object.keys(loaded.value.config.agents),
 				configIssues: loaded.value.configIssues,
 				runtimeSnapshot: snapshot,
-				modelAccess: Object.fromEntries(
-					targetRefs.flatMap((ref) => {
-						const access = this.modelAccess.get(ref);
-						return access ? [[ref, access] as const] : [];
-					}),
-				),
+				modelAccess,
 				recentFailures: Object.fromEntries(
 					targetRefs.flatMap((ref) => {
 						const failure = this.recentFailures.get(ref);
@@ -1865,6 +1854,34 @@ export class InferenceRouter {
 				),
 			},
 		};
+	}
+
+	private async accountModelAccess(
+		config: RoutingConfig,
+		refresh: boolean,
+	): Promise<Readonly<Record<string, AccountModelAccess>>> {
+		const lists = new Map<string, AccountModelList | null>();
+		const listFor = async (accountId: string, account: RoutingAccountConfig): Promise<AccountModelList | null> => {
+			const known = lists.get(accountId);
+			if (known !== undefined) return known;
+			const credential = await attemptAsync(() => this.resolveCredential(account));
+			const token = credential?.apiKey;
+			const list = token ? (refresh ? await refreshCodexAccountModels(token) : peekCodexAccountModels(token)) : null;
+			lists.set(accountId, list);
+			return list;
+		};
+		const entries: Array<readonly [string, AccountModelAccess]> = [];
+		for (const [targetId, target] of Object.entries(config.targets)) {
+			const accountId = target.account;
+			const account = accountId ? config.accounts[accountId] : undefined;
+			if (!accountId || !isOAuthBackedAccount(account) || !accountModelListApplies(account.providerFamily)) continue;
+			const list = await listFor(accountId, account);
+			if (!list) continue;
+			for (const [modelId, model] of Object.entries(target.models)) {
+				entries.push([`${targetId}/${modelId}`, accountModelAccess(list, model.model)]);
+			}
+		}
+		return Object.fromEntries(entries);
 	}
 
 	async gatewayModels(refresh = false): Promise<RouterResult<readonly string[]>> {

@@ -97,7 +97,7 @@ Configured routing and current target state. Requires `diagnostics`.
 | `targets` | Per target: `kind`, `executor`, optional `account`, `privacy`, and `acpx`, plus `models`. |
 | `configIssues` | Broken cross-references: `{ severity, field, ref, message }`. |
 | `runtimeSnapshot` | `{ targets: { [targetRef]: { available, health, circuitOpen, accountState, ... } } }`. |
-| `modelAccess` | Per target ref on a signed-in `openai-codex` account: `{ state, model, reason? }`. `verified` means the account lists the model; `unsupported` means it does not, and the target is unavailable with that reason; `unverified` means the account's model list could not be read, so the target stays usable. |
+| `modelAccess` | Per target ref on a signed-in `openai-codex` account: `{ state, model, reason? }`. `listed` means the account's model list includes the model; `not_listed` means it does not; `unverified` means the list could not be read or is still loading. This is advisory: it never makes a target unavailable. With `refresh=1` the daemon waits up to 5 seconds for the list; otherwise it reports the cached list and refreshes it in the background. |
 | `recentFailures` | Per target ref: `{ at, error }` for its last failed request in the past hour, cleared when the target next succeeds. A failed target hands the request to the policy's next target. |
 | `concurrency` | `{ active, limits }` for each kind and the total. |
 
@@ -131,8 +131,8 @@ Provider and model registry. Requires `diagnostics`.
 | Field | Description |
 |---|---|
 | `providers` | Provider ids. |
-| `models` | Per provider: `[{ id, name, contextWindow, input, reasoning }]`. For `openai-codex` with a signed-in ChatGPT account whose model list was read, only the models that account offers. |
-| `modelAccess` | Per provider that checks the signed-in account's models: `{ state: "verified" }`, or `{ state: "unverified", reason }` when the list could not be read and `models` is the unfiltered catalog. |
+| `models` | Per provider: `[{ id, name, contextWindow, input, reasoning }]`. |
+| `modelAccess` | Per provider that checks the signed-in account's models: `{ state: "listed", models }` with the ids the account lists, or `{ state: "unverified", reason }` when the list could not be read. `models` always holds the full catalog. |
 | `modelErrors` | Per provider: why its model list could not be read. A failed provider is listed here, not as an empty list. |
 | `recommendedModels` | Per provider: Signet's default model, only when that provider's catalog has it. A provider without an entry needs an explicit model choice. |
 | `oauthProviders` | Same items as `GET /api/inference/oauth/providers`. |
