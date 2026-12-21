@@ -23,7 +23,6 @@ import type {
 } from "@signet/core";
 import {
 	allTargetRefs,
-	attempt,
 	attemptAsync,
 	isLocalInferenceEndpoint,
 	parseRoutingConfig,
@@ -64,7 +63,7 @@ import {
 	InferenceRunError,
 	SemaphoreTimeoutError,
 } from "./provider";
-import { getSecret, onSecretChange, parseLocalSecretName } from "../../secrets/secrets";
+import { getSecret, onSecretStoreChange, secretStoreGeneration } from "../../secrets/secrets";
 import {
 	type PipelineCauseFamily,
 	normalizePipelineCause,
@@ -413,10 +412,6 @@ function cloneAttempts(attempts: readonly InferenceExecutionAttempt[]): readonly
 	return attempts.map((attempt) => ({ ...attempt }));
 }
 
-function secretCredentialKey(name: string): string {
-	return attempt(() => parseLocalSecretName(name)) ?? name;
-}
-
 function isRuntimeBlocked(state: RoutingRuntimeState): boolean {
 	return (
 		!state.available ||
@@ -472,7 +467,6 @@ export class InferenceRouter {
 	private readonly observedAccountState = new Map<string, ObservedRuntimeOverride>();
 	private readonly recentFailures = new Map<string, ObservedFailure>();
 	private readonly credentialEpochs = new Map<string, number>();
-	private readonly secretEpochs = new Map<string, number>();
 	private credentialEpoch = 0;
 	private providerCacheSignature: string | null = null;
 	private lastValidationSignature: string | null = null;
@@ -719,10 +713,8 @@ export class InferenceRouter {
 	private accountIdentity(config: RoutingConfig, accountId: string): string {
 		const account = config.accounts[accountId];
 		const epoch = account ? (this.credentialEpochs.get(account.providerFamily) ?? 0) : 0;
-		const secretEpoch = account?.credentialRef
-			? (this.secretEpochs.get(secretCredentialKey(account.credentialRef)) ?? 0)
-			: 0;
-		return JSON.stringify([accountId, account ?? null, this.credentialEpoch, epoch, secretEpoch]);
+		const secretGeneration = account?.credentialRef ? secretStoreGeneration() : 0;
+		return JSON.stringify([accountId, account ?? null, this.credentialEpoch, epoch, secretGeneration]);
 	}
 
 	private targetIdentity(config: RoutingConfig, targetRef: string): string | undefined {
@@ -1058,9 +1050,7 @@ export class InferenceRouter {
 		this.resetRuntimeCaches();
 	}
 
-	invalidateSecretCredential(secretName: string): void {
-		const key = secretCredentialKey(secretName);
-		this.secretEpochs.set(key, (this.secretEpochs.get(key) ?? 0) + 1);
+	invalidateSecretStore(): void {
 		this.providerCache.clear();
 		this.resetRuntimeCaches();
 	}
@@ -2062,7 +2052,7 @@ export function getInferenceRouterOrNull(): InferenceRouter | null {
 	return inferenceRouter;
 }
 
-onSecretChange((name) => inferenceRouter?.invalidateSecretCredential(name));
+onSecretStoreChange(() => inferenceRouter?.invalidateSecretStore());
 
 export function resetInferenceRouterForTests(): void {
 	inferenceRouter = null;

@@ -180,10 +180,13 @@ could not be read. The list alone never blocks a target: ChatGPT can accept a mo
 When the provider rejects a target's model at request time, Signet blocks that target for 15 minutes
 and doctor reports it as broken with the provider's message. Refreshing status does not lift the
 block. It ends when the time runs out, when that target's configuration changes on reload, or when the
-credential of its account changes through the daemon: signing in or out of that OAuth provider, or
-setting or deleting the secret named by the account's `credentialRef` with `signet secret` or the
-dashboard. A provider refreshing its own sign-in tokens is not a credential change. An API key read
-from an environment variable changes only when the daemon restarts, so change it there and restart.
+credential behind its account can have changed through the daemon. For an OAuth account that means
+signing in or out of that provider; a provider refreshing its own sign-in tokens does not count. For an
+account with a `credentialRef`, it means any change to the daemon's secret store: setting or deleting a
+secret, switching the active secret provider, migrating secrets to Bitwarden, or importing from
+1Password. Any such change releases every `credentialRef` account's block, including ones whose secret
+did not change. A credential that is still bad is blocked again on its next failed request. An API key
+read from an environment variable changes only when the daemon restarts, so change it there and restart.
 
 ### inference.targets
 
