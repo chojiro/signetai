@@ -81,12 +81,33 @@ struct MaintenanceScope {
     started: std::time::Instant,
     budget: signet_core::maintenance_contract::MaintenanceBudget,
     work: std::sync::atomic::AtomicU64,
+    parent: Option<u32>,
+}
+
+const PARENT_CHECK_INTERVAL: u64 = 256;
+
+fn parent_process() -> Option<u32> {
+    #[cfg(unix)]
+    {
+        Some(std::os::unix::process::parent_id())
+    }
+    #[cfg(not(unix))]
+    {
+        None
+    }
 }
 
 impl MaintenanceScope {
     fn check(&self) -> Result<()> {
         if self.started.elapsed().as_millis() >= u128::from(self.budget.deadline_ms) {
             return Err(Error::Deadline);
+        }
+        let work = self.work.load(std::sync::atomic::Ordering::Relaxed);
+        if work.is_multiple_of(PARENT_CHECK_INTERVAL)
+            && let Some(parent) = self.parent
+            && parent_process() != Some(parent)
+        {
+            return Err(Error::RestartRequired);
         }
         if self.work.load(std::sync::atomic::Ordering::Relaxed) > self.budget.max_work_units {
             return Err(Error::LimitExceeded(
@@ -102,6 +123,7 @@ pub struct Sqlite {
     retained: HashMap<u64, Statement<'static>>,
     next_statement: u64,
     budgets: Vec<std::sync::Arc<MaintenanceScope>>,
+    parent: Option<u32>,
     pub(crate) db: Box<rusqlite::Connection>,
     _lock: Option<File>,
 }
@@ -109,6 +131,10 @@ pub struct Sqlite {
 unsafe impl Send for Sqlite {}
 
 impl Sqlite {
+    pub(crate) fn bind_maintenance_to_parent(&mut self) {
+        self.parent = parent_process();
+    }
+
     pub(crate) fn with_maintenance_budget<R>(
         &mut self,
         budget: &signet_core::maintenance_contract::MaintenanceBudget,
@@ -279,6 +305,7 @@ impl Sqlite {
             retained: HashMap::new(),
             next_statement: 0,
             budgets: Vec::new(),
+            parent: None,
             db: Box::new(db),
             _lock: lock,
         })
@@ -631,6 +658,7 @@ impl Connection for Sqlite {
             started: std::time::Instant::now(),
             budget: budget.clone(),
             work: std::sync::atomic::AtomicU64::new(0),
+            parent: self.parent,
         });
         let mut scopes = self.budgets.clone();
         scopes.push(scope.clone());
