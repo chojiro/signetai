@@ -21,7 +21,7 @@ function catalogue(db: Connection): ParityConnection {
 	};
 }
 const inspector = open(":memory:", OPTIONS);
-const addedVersions = [197, 198, 199, 200, 201] as const;
+const addedVersions = [197, 198, 199, 200, 201, 202] as const;
 const artifacts = addedVersions.flatMap((version) => {
 	const migration = inspector.call<{ readonly tables: readonly string[]; readonly indexes: readonly string[] }>(
 		"schema.migration_artifacts",
@@ -31,6 +31,10 @@ const artifacts = addedVersions.flatMap((version) => {
 });
 inspector.close();
 const owned = new Set([...artifacts, "idx_recovery_embeddings_duplicate"]);
+const addedColumns: Readonly<Record<string, { readonly column: string; readonly sql: string }>> = {
+	transcript_capture_jobs: { column: "lifecycle_token", sql: ", lifecycle_token TEXT NOT NULL DEFAULT ''" },
+	dreaming_passes: { column: "inference_targets_json", sql: ", inference_targets_json TEXT" },
+};
 const addedVersionValues = new Set<string>(addedVersions.map(String));
 const artifactFreshness = {
 	current:
@@ -45,8 +49,9 @@ export function referenceCatalog(actual: Catalog): Catalog {
 					Object.entries(actual.data)
 						.filter(([name]) => !owned.has(name))
 						.map(([name, table]) => {
-							if (name === "transcript_capture_jobs") {
-								const index = table.columns.indexOf("lifecycle_token");
+							const added = addedColumns[name];
+							if (added !== undefined) {
+								const index = table.columns.indexOf(added.column);
 								return [
 									name,
 									{
@@ -68,8 +73,8 @@ export function referenceCatalog(actual: Catalog): Catalog {
 		schema: actual.schema
 			.filter((object) => !owned.has(object.name) && !owned.has(object.tbl_name))
 			.map((object) => {
-				if (object.name === "transcript_capture_jobs" && object.type === "table")
-					return { ...object, sql: object.sql?.replace(", lifecycle_token TEXT NOT NULL DEFAULT ''", "") ?? null };
+				const added = object.type === "table" ? addedColumns[object.name] : undefined;
+				if (added !== undefined) return { ...object, sql: object.sql?.replace(added.sql, "") ?? null };
 				if (object.name === "memory_artifacts_head_freshness_au")
 					return {
 						...object,
