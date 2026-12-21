@@ -221,7 +221,7 @@ The purge refuses when:
 | `protected_agent` | The agent is the organization agent. |
 | `purge_limit` | The agent has more than 1,000 rows of data. |
 
-When transcript bytes without an owner were kept, the completed job reports them in `progress_json` as `retainedUnattributed: { "units", "bytes", "files" }`. Each entry in `files` names the agent and transcript file and holds the counts from that file's last scan, so a file shared by several sessions is counted once. They cannot be attributed to the agent, so the purge keeps them. A user purge reports the same field in its job progress.
+When transcript bytes without an owner were kept, the completed job reports them in `progress_json` as `retainedUnattributed: { "units", "bytes", "files", "filesTotal", "truncated" }`, and `signet agent purge --wait` prints the same object as a top-level `retainedUnattributed` field. Each entry in `files` names the agent and transcript file and holds the counts from that file's last scan, so a file shared by several sessions is counted once. `units` and `bytes` cover every file; `files` lists at most 100 of them, `filesTotal` counts all of them, and `truncated` is `true` when the list was cut. They cannot be attributed to the agent, so the purge keeps them. A user purge reports the same field in its job progress.
 
 If the purge cannot finish, the job reports `failed` or `incomplete` instead of success. Inspect it with `signet org jobs <job-id>`, fix the cause, and run the purge again.
 
