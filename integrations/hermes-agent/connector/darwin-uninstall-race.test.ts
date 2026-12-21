@@ -89,7 +89,7 @@ test("uninstall preserves a replacement entry swapped after the descriptor ident
 
 		let uninstallError: unknown;
 		try {
-			await connector.uninstall();
+			await connector.uninstall(fixture);
 		} catch (error) {
 			uninstallError = error;
 		}
