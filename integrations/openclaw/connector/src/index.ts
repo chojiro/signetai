@@ -11,7 +11,7 @@ import {
 	isJsonObject,
 } from "@signet/connector-base";
 import { parseLenientJsonObject } from "@signet/connector-base/lenient-json";
-import { LOOPBACK_HOST, expandHome, renderExecFileHiddenModule } from "@signet/core";
+import { LOOPBACK_HOST, expandHome, renderExecFileHiddenModule, resolveWorkspacePath } from "@signet/core";
 import { resolveSignetDaemonUrl } from "@signet/core/daemon-url";
 
 type JsonObject = Record<string, unknown>;
@@ -420,7 +420,7 @@ export class OpenClawConnector extends BaseConnector {
 		const allowResult = this.removePluginFromAllow("signet-memory-openclaw");
 
 		const configsPatched = [...new Set([...hookResult.patched, ...pluginResult.patched, ...allowResult.patched])];
-		const basePath = join(this.getHomeDir(), ".agents");
+		const basePath = resolveWorkspacePath({ home: this.getHomeDir() }).path;
 		const hookDir = join(basePath, "hooks", "agent-memory");
 		for (const file of ["HOOK.md", "handler.js", "package.json"]) {
 			const filePath = join(hookDir, file);

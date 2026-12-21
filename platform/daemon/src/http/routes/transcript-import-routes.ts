@@ -12,7 +12,7 @@ import {
 	addImportedSource,
 	type buildExportTranscriptRecord,
 	loadSourcesConfig,
-	resolveDefaultBasePath,
+	resolveWorkspacePath,
 } from "@signet/core";
 import { type Context, Hono } from "hono";
 import { resolveDaemonAgentId } from "../../agents/identity/agent-id";
@@ -399,7 +399,7 @@ export function registerTranscriptImportRoutes(parent: Hono): void {
 			);
 			if (!file) return c.json({ error: "import is no longer staging" }, 409);
 			const importKey = `${upload.jobId}:${upload.fileId}:${upload.generation}`;
-			const sources = loadSourcesConfig(resolveDefaultBasePath()).sources;
+			const sources = loadSourcesConfig(resolveWorkspacePath().path).sources;
 			const replay = sources.find(
 				(source) =>
 					source.kind === "import" &&
@@ -413,7 +413,7 @@ export function registerTranscriptImportRoutes(parent: Hono): void {
 				actor: importActor(c.get("principal")),
 				contentHash: file.content_hash,
 				newGeneration: file.state !== "ready" && file.duplicate_mode === "reimport",
-				workspaceRoot: resolveDefaultBasePath(),
+				workspaceRoot: resolveWorkspacePath().path,
 			});
 			const duplicate = identity.duplicate;
 			const sourceId = file.state === "ready" ? file.source_id : (replay?.id ?? identity.sourceId);
@@ -441,7 +441,7 @@ export function registerTranscriptImportRoutes(parent: Hono): void {
 						importKey,
 						sourceId,
 					},
-					resolveDefaultBasePath(),
+					resolveWorkspacePath().path,
 				);
 				if (!added.ok) return c.json({ error: added.error }, 400);
 				if (added.source.id !== sourceId) throw new Error("Imported Source identity changed during finalization");

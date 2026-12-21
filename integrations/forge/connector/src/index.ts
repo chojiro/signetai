@@ -29,7 +29,7 @@ import {
 	resolveHarnessMcpCommand,
 	resolveSignetWorkspacePath,
 } from "@signet/connector-base";
-import { expandHome, hasValidIdentity, loadIdentityMode } from "@signet/core";
+import { expandHome, hasValidIdentity, loadIdentityMode, resolveWorkspacePath } from "@signet/core";
 
 const SIGNET_FORGE_MARKER = "Managed by Signet (@signet/connector-forge)";
 
@@ -107,7 +107,7 @@ export class ForgeConnector extends BaseConnector {
 		const auth = await resolveInstallApiKey();
 		const filesWritten: string[] = [];
 		const configsPatched: string[] = [];
-		const expandedBasePath = expandHome(basePath || join(getHomeDir(), ".agents"));
+		const expandedBasePath = expandHome(basePath || resolveWorkspacePath().path);
 		const identityMode = loadIdentityMode(expandedBasePath);
 
 		if (!hasValidIdentity(expandedBasePath)) {

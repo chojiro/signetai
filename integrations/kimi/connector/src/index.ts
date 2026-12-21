@@ -26,6 +26,7 @@ import {
 	resolvePromptSubmitTimeoutMs,
 	resolveSessionStartTimeoutMs,
 	resolveSignetDaemonUrl,
+	resolveWorkspacePath,
 } from "@signet/core";
 function readHookLauncher(path: string, warnings: string[]): ResolvedCommand | undefined {
 	if (!existsSync(path)) return undefined;
@@ -319,7 +320,7 @@ export class KimiConnector extends BaseConnector {
 		const filesWritten: string[] = [];
 		const configsPatched: string[] = [];
 		if (auth.warning) warnings.push(auth.warning);
-		const expandedBasePath = expandHome(basePath || join(homedir(), ".agents"));
+		const expandedBasePath = expandHome(basePath || resolveWorkspacePath().path);
 		const strippedAgentsPath = this.stripLegacySignetBlock(expandedBasePath);
 		if (strippedAgentsPath !== null) {
 			filesWritten.push(strippedAgentsPath);

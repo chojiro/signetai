@@ -23,7 +23,7 @@ import {
 	identityModeReadsFiles,
 	loadIdentityMode,
 	requireReadScope,
-	resolveDefaultBasePath,
+	resolveWorkspacePath,
 	resolveWorkspaceLayout,
 	redactCredentials,
 	resolveStartupIdentityFiles,
@@ -181,7 +181,7 @@ import { getUpdateSummary } from "../../runtime/update/system";
 import { isRetryableWritePressure } from "../../db/maintenance/write-pressure";
 
 function getAgentsDir(): string {
-	return resolveDefaultBasePath();
+	return resolveWorkspacePath().path;
 }
 
 function getMemoryDbPath(): string {

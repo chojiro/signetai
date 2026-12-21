@@ -13,7 +13,7 @@ import {
 	type PipelineProviderChoice,
 	type ProviderRateLimitConfig,
 	resolveAcpxModelSelection,
-	resolveDefaultBasePath,
+	resolveWorkspacePath,
 	resolveLaunchdExecutable,
 	resolveWorkspaceLayout,
 } from "@signet/core";
@@ -840,7 +840,7 @@ function acpxEnv(config: AcpxProviderConfig, runId?: string): NodeJS.ProcessEnv 
 }
 
 function getRuntimeDir(): string {
-	return resolveWorkspaceLayout(resolveDefaultBasePath()).runtime;
+	return resolveWorkspaceLayout(resolveWorkspacePath().path).runtime;
 }
 
 function resolveAcpxCwd(cwd: string | undefined, hooks: AcpxHooksMode | undefined): string | undefined {

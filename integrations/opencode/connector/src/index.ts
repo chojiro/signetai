@@ -22,6 +22,7 @@ import {
 	expandHome,
 	hasValidIdentity,
 	loadIdentityMode,
+	resolveWorkspacePath,
 } from "@signet/core";
 import { applyEdits, modify } from "jsonc-parser/lib/esm/main.js";
 import { PLUGIN_BUNDLE } from "./plugin-bundle.js";
@@ -107,7 +108,7 @@ export class OpenCodeConnector extends BaseConnector {
 		resolveSignetMcpCommand();
 
 		const filesWritten: string[] = [];
-		const expandedBasePath = expandHome(basePath || join(homedir(), ".agents"));
+		const expandedBasePath = expandHome(basePath || resolveWorkspacePath().path);
 		const daemonUrl = configuredDaemonUrl();
 		const identityAvailable = hasValidIdentity(expandedBasePath);
 		const identityMode = identityAvailable ? loadIdentityMode(expandedBasePath) : undefined;

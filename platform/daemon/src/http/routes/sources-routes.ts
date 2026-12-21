@@ -19,7 +19,7 @@ import {
 	parseDiscordSettings,
 	parseGitHubSettings,
 	removeSourceIfGeneration,
-	resolveDefaultBasePath,
+	resolveWorkspacePath,
 	resolveWorkspaceLayout,
 	type SignetSourceEntry,
 	SOURCE_CHUNK_SOURCE_TYPE,
@@ -293,7 +293,7 @@ async function sourceReadQuery<T>(
 
 export function registerSourcesRoutes(app: Hono, deps: RegisterSourcesRoutesDeps = {}): void {
 	app.use("*", readPointerMiddleware);
-	const agentsDir = deps.agentsDir ?? resolveDefaultBasePath();
+	const agentsDir = deps.agentsDir ?? resolveWorkspacePath().path;
 	const startBridge = deps.startBridge ?? startNativeMemoryBridge;
 	const purgeNativeSource = deps.purgeNativeSource ?? purgeNativeMemorySourceArtifacts;
 	const recordIndexOperation = deps.recordIndexOperation ?? recordSourceIndexOperation;
@@ -1374,7 +1374,7 @@ function scheduleSourceIndexJob(input: SourceIndexJobInput, job: SourceIndexJob,
 	timer.unref?.();
 }
 export async function cleanupSourceDeletionTombstones(
-	agentsDir = resolveDefaultBasePath(),
+	agentsDir = resolveWorkspacePath().path,
 	purgeNativeSource: typeof purgeNativeMemorySourceArtifacts = purgeNativeMemorySourceArtifacts,
 ): Promise<void> {
 	const tombstones = loadSourceDeletionTombstones(agentsDir);
