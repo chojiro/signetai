@@ -977,10 +977,11 @@ other body returns `400` before any work starts, as described under
 
 The DB owner runs the full integrity check itself and records the outcome
 in the same job; no caller-supplied result is accepted. The check can take up
-to 15 minutes on a large database, and other database work waits for it. If the daemon
-shuts down mid-check, the owner rolls the transaction back once the daemon
-exits and the checkpoint stays parked. If an earlier run recorded `complete` but did not finish releasing the backup, the route
-finishes the release and returns `200`.
+to 15 minutes on a large database, and other database work waits for it. On
+Linux and macOS, a daemon exit before commit rolls back the check and leaves
+the checkpoint parked. On Windows the owner can finish after daemon exit. If
+an earlier run recorded `complete` but did not finish releasing the backup,
+the route finishes the release and returns `200`.
 
 **Response**:
 `{ status, checkpointKey, checkpointStatus, backup, messages, elapsedMs,
