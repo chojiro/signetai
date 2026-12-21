@@ -1,10 +1,11 @@
-import { attemptAsync } from "@signet/core";
+import { attemptAsync, resolveDefaultBasePath } from "@signet/core";
 import { operatorActor, operatorRequest } from "../../runtime/operator/jobs";
 import { invalidateAgentScopeCache } from "./agent-id";
 import { IdentityError } from "../../auth/organization-store";
 import type { Principal } from "../../auth/principal";
 import type { OperatorActor } from "../../runtime/operator/job-contract";
 import { deleteSessionTranscript } from "../../transcripts/store/lifecycle";
+import { purgeAgentCanonicalRepairEvidence } from "../../transcripts/store/canonical-repair";
 import { logger } from "../../runtime/logging/logger";
 import { reconcileAgentSources } from "../../auth/agent-access";
 const active = new Set<string>();
@@ -53,6 +54,11 @@ async function run(actor: OperatorActor, jobId: string, agentId: string) {
 			}
 			if (!complete) throw new Error("transcript_purge_incomplete");
 		}
+		await purgeAgentCanonicalRepairEvidence(
+			resolveDefaultBasePath(),
+			agentId,
+			AbortSignal.timeout(Math.max(1, deadline - Date.now())),
+		);
 		await operatorRequest({ op: "agent-purge", stage: "finish", actor, jobId, runtimeId: "" });
 		invalidateAgentScopeCache(agentId);
 		return true;
