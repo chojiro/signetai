@@ -2421,7 +2421,7 @@ ${JSON.stringify(liveOptions.userRequest)}
 					: `Content pass finalization requires a successful memory-head commit: memory_head_commit was rejected (${rejection.code}): ${rejection.error}`,
 			);
 		}
-		const summary = executorResult.summary?.trim() || "Agentic Dreaming pass completed";
+		const reportedSummary = executorResult.summary?.trim() || "Agentic Dreaming pass completed";
 		const attribution = executorResult.attribution ?? null;
 		const usage = spent.usage;
 		const tokensConsumed = usage?.totalTokens ?? null;
@@ -2467,7 +2467,7 @@ ${JSON.stringify(liveOptions.userRequest)}
 			inferenceTargetsJson: inferenceTargetsJson(spent),
 			applied,
 			failed,
-			summary,
+			summary: reportedSummary,
 			rejectedEvidence,
 			memoryHeadCommitInput,
 			hasBacklogByScope: [...hasBacklogByScope].map(([scope, scopeHasBacklog]) => ({
@@ -2476,9 +2476,9 @@ ${JSON.stringify(liveOptions.userRequest)}
 			})),
 			nextWatermarkByScope: [...nextWatermarkByScope].map(([scope, watermark]) => ({ scope, watermark })),
 		};
-		await runDbOwnerDomainOperation(accessor, {
+		const summary = await runDbOwnerDomainOperation<string>(accessor, {
 			runWithOwner: async (owner) => {
-				const finalize = owner.submit<null>(
+				const finalize = owner.submit<string>(
 					{ kind: "dreaming_pass_finalize", input: finalizeInput },
 					{
 						operation: "dreaming.pass.finalize",
@@ -2491,10 +2491,7 @@ ${JSON.stringify(liveOptions.userRequest)}
 				return await finalize.result;
 			},
 			runInline: async ({ write }) => {
-				const result = await write((db) => {
-					finalizeDreamingPassInDb(db, finalizeInput);
-					return null;
-				});
+				const result = await write((db) => finalizeDreamingPassInDb(db, finalizeInput));
 				if (mode === "incremental-content" && compartmentId === null) {
 					try {
 						const projection = await (liveOptions?.memoryHeadReader ?? readCuratedMemoryHead)(agentId);
@@ -2697,7 +2694,7 @@ function writeDreamingTranscriptManifestInTx(
 		});
 	}
 }
-export function finalizeDreamingPassInDb(db: WriteDb, input: DbOwnerDreamingPassFinalize): void {
+export function finalizeDreamingPassInDb(db: WriteDb, input: DbOwnerDreamingPassFinalize): string {
 	const partition = dreamingPassPartitionInDb(db, input.passId, input.agentId);
 	for (const scope of input.scopes) dreamingPassPartitionInDb(db, input.passId, scope);
 	const peerHeldEvidence = evidenceLeasedByOtherPassesInScopes(db, input.passId, input.scopes);
@@ -2747,6 +2744,7 @@ export function finalizeDreamingPassInDb(db: WriteDb, input: DbOwnerDreamingPass
 	}
 	const failedEvidence = failedOperationEvidence(db, input.passId, input.agentId, input.scopes);
 	const heldEvidenceNote = heldDreamingEvidenceSummary(failedEvidence);
+	const summary = heldEvidenceNote === null ? input.summary : `${input.summary}\n\n${heldEvidenceNote}`;
 	if (input.mode !== "incremental-hygiene") {
 		const runbook = db
 			.prepare("SELECT runbook_json AS runbookJson FROM dreaming_passes WHERE id = ?")
@@ -2770,6 +2768,7 @@ export function finalizeDreamingPassInDb(db: WriteDb, input: DbOwnerDreamingPass
 				withheldScopes: failedEvidence.scopes,
 				filedSources: failedEvidence.filedSources,
 				filedCitations: failedEvidence.filedCitations,
+				heldSources: failedEvidence.heldSources,
 			});
 			recordDreamingReviewedExcludedEvidenceInTx(db, {
 				passId: input.passId,
@@ -2819,10 +2818,11 @@ export function finalizeDreamingPassInDb(db: WriteDb, input: DbOwnerDreamingPass
 		input.applied,
 		0,
 		input.failed,
-		heldEvidenceNote === null ? input.summary : `${input.summary}\n\n${heldEvidenceNote}`,
+		summary,
 		input.passId,
 	);
 	releaseDreamingEvidenceLeasesInTx(db, input.passId);
+	return summary;
 }
 export const DREAMING_FAILURE_HALT_THRESHOLD = 5;
 export const DREAMING_HALT_COOLDOWN_MS = 24 * 60 * 60 * 1000;
