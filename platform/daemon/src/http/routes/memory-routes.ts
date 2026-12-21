@@ -6,7 +6,6 @@ import { readPointerMiddleware } from "../../recall/scope/pointers";
 import { projectVisibleMemories } from "../../embeddings/vectors/umap-projection";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
 import { join } from "node:path";
 import {
 	type AgentRosterReadPolicy,
