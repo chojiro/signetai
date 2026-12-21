@@ -1,6 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { maintenanceCall, type CoreHandle, syncEmbeddingCompartment } from "@signet/core-binding";
-import { resetCompartmentVectorShards, repairFtsAdmissionStepInTx, type MigrationDb } from "@signet/core";
+import {
+	rollbackActiveTransaction,
+	resetCompartmentVectorShards,
+	repairFtsAdmissionStepInTx,
+	type MigrationDb,
+} from "@signet/core";
 import type { EmbeddingProjectionRequest, EmbeddingProjectionResult } from "./projection";
 
 export function executeEmbeddingProjection(
@@ -34,7 +39,7 @@ export function executeEmbeddingProjection(
 		db.exec("COMMIT");
 		return result;
 	} catch (error) {
-		db.exec("ROLLBACK");
+		rollbackActiveTransaction(db);
 		throw error;
 	}
 }

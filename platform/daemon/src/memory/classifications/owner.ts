@@ -6,6 +6,7 @@ import {
 	inFlightClassificationSql,
 } from "@signet/core-binding";
 import {
+	rollbackActiveTransaction,
 	readAudienceCoversSql,
 	attempt,
 	beginVectorAdmissionRepairInTx,
@@ -68,7 +69,7 @@ function transaction<T>(db: MigrationDb, fn: () => T): T {
 		db.exec("COMMIT");
 		return result;
 	} catch (error) {
-		db.exec("ROLLBACK");
+		rollbackActiveTransaction(db);
 		throw error;
 	}
 }
