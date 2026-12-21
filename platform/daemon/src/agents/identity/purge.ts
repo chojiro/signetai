@@ -4,7 +4,7 @@ import { invalidateAgentScopeCache } from "./agent-id";
 import { IdentityError } from "../../auth/organization-store";
 import type { Principal } from "../../auth/principal";
 import type { OperatorActor } from "../../runtime/operator/job-contract";
-import { deleteSessionTranscript } from "../../transcripts/store/lifecycle";
+import { deleteSessionTranscript, RetainedUnattributedTally } from "../../transcripts/store/lifecycle";
 import { logger } from "../../runtime/logging/logger";
 import { reconcileAgentSources } from "../../auth/agent-access";
 const active = new Set<string>();
@@ -26,7 +26,7 @@ export async function startAgentPurge(p: Principal, agentId: string, headerAgent
 }
 async function run(actor: OperatorActor, jobId: string, agentId: string) {
 	const deadline = Date.now() + 60_000;
-	const retainedUnattributed = { units: 0, bytes: 0 };
+	const retained = new RetainedUnattributedTally();
 	const completed = await attemptAsync(async () => {
 		for (;;) {
 			if (Date.now() >= deadline) throw new Error("deadline_exceeded");
@@ -46,8 +46,7 @@ async function run(actor: OperatorActor, jobId: string, agentId: string) {
 					AbortSignal.timeout(Math.max(1, deadline - Date.now())),
 				);
 				if (removed.status === "complete") {
-					retainedUnattributed.units += removed.retainedUnattributed;
-					retainedUnattributed.bytes += removed.retainedUnattributedBytes;
+					retained.record(agentId, removed.retainedUnattributedFiles);
 					complete = true;
 					break;
 				}
@@ -56,7 +55,14 @@ async function run(actor: OperatorActor, jobId: string, agentId: string) {
 			}
 			if (!complete) throw new Error("transcript_purge_incomplete");
 		}
-		await operatorRequest({ op: "agent-purge", stage: "finish", actor, jobId, runtimeId: "", retainedUnattributed });
+		await operatorRequest({
+			op: "agent-purge",
+			stage: "finish",
+			actor,
+			jobId,
+			runtimeId: "",
+			retainedUnattributed: retained.report(),
+		});
 		invalidateAgentScopeCache(agentId);
 		return true;
 	});
