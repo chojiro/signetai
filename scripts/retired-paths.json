@@ -1153,5 +1153,10 @@
 		"path": "platform/core/src/connector-types.ts",
 		"reason": "Connector runtime types belonged to the retired /api/connectors subsystem; Sources own ingestion.",
 		"retiredIn": "2026-12-20"
+	},
+	{
+		"path": "platform/daemon/src/runtime/service/service.ts",
+		"reason": "Daemon service installation and launch belong to the CLI launch spec in surfaces/cli/src/lib/daemon-launch-spec.ts; do not restore a second launcher.",
+		"retiredIn": "2026-12-20"
 	}
 ]
