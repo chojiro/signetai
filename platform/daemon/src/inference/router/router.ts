@@ -30,6 +30,7 @@ import {
 	routingTelemetryAttribution,
 	validateRoutingReferences,
 } from "@signet/core";
+import { type AccountModelAccess, checkAccountModel, resetAccountModelCache } from "../providers/account-models";
 import { isOAuthProvider, resolveOAuthCredential } from "../providers/oauth";
 import { type ResolvedInferenceCredential, createRoutingProvider } from "./provider-factory";
 import { logger } from "../../runtime/logging/logger";
@@ -61,6 +62,8 @@ const SNAPSHOT_TTL_MS = 15_000;
 const OBSERVED_RATE_LIMIT_TTL_MS = 60_000;
 const OBSERVED_AUTH_TTL_MS = 5 * 60_000;
 const OBSERVED_MISSING_TTL_MS = 60_000;
+const OBSERVED_MODEL_REJECTED_TTL_MS = 15 * 60_000;
+const RECENT_FAILURE_TTL_MS = 60 * 60_000;
 const REDACTED_UPSTREAM_DETAIL = "[redacted upstream detail]";
 const BACKGROUND_OPERATIONS = new Set<RoutingOperationKind>(["memory_extraction", "session_synthesis", "repair"]);
 
@@ -250,6 +253,13 @@ export interface InferenceStatusSummary {
 	readonly agents: readonly string[];
 	readonly configIssues: readonly RoutingValidationIssue[];
 	readonly runtimeSnapshot: RoutingRuntimeSnapshot;
+	readonly modelAccess: Readonly<Record<string, AccountModelAccess>>;
+	readonly recentFailures: Readonly<Record<string, InferenceTargetFailure>>;
+}
+
+export interface InferenceTargetFailure {
+	readonly at: string;
+	readonly error: string;
 }
 
 interface LoadedRoutingConfig {
@@ -405,6 +415,8 @@ export class InferenceRouter {
 	private readonly providerCache = new Map<string, Promise<StreamCapableLlmProvider>>();
 	private readonly observedTargetState = new Map<string, ObservedRuntimeOverride>();
 	private readonly observedAccountState = new Map<string, ObservedRuntimeOverride>();
+	private readonly modelAccess = new Map<string, AccountModelAccess>();
+	private readonly recentFailures = new Map<string, { readonly at: number; readonly error: string }>();
 	private providerCacheSignature: string | null = null;
 	private lastValidationSignature: string | null = null;
 	private backgroundAdmissionsOpen = true;
@@ -666,6 +678,7 @@ export class InferenceRouter {
 	}
 
 	private clearObservedRuntimeState(loaded: LoadedRoutingConfig, targetRef: string): void {
+		this.recentFailures.delete(targetRef);
 		let changed = this.observedTargetState.delete(targetRef);
 		const parsed = parseRoutingTargetRef(targetRef);
 		if (!parsed.ok) {
@@ -739,6 +752,23 @@ export class InferenceRouter {
 				scope: hasAccount ? "account" : "target",
 			};
 		}
+		if (
+			lower.includes("model is not supported") ||
+			lower.includes("model_not_found") ||
+			(lower.includes("model") && lower.includes("does not exist"))
+		) {
+			return {
+				state: {
+					available: false,
+					health: "blocked",
+					circuitOpen: false,
+					accountState: "ready",
+					unavailableReason: message,
+				},
+				ttlMs: OBSERVED_MODEL_REJECTED_TTL_MS,
+				scope: "target",
+			};
+		}
 		if (lower.includes("missing credential") || lower.includes("api key") || lower.includes("credential")) {
 			return {
 				state: {
@@ -761,6 +791,7 @@ export class InferenceRouter {
 		message: string,
 		error: unknown,
 	): void {
+		if (!isAbortLikeError(error)) this.recentFailures.set(targetRef, { at: Date.now(), error: message.slice(0, 500) });
 		const parsed = parseRoutingTargetRef(targetRef);
 		if (!parsed.ok) return;
 		const target = loaded.config.targets[parsed.value.targetId];
@@ -909,6 +940,20 @@ export class InferenceRouter {
 						unavailableReason: `missing credential${target.account ? ` for ${target.account}` : ""}`,
 					};
 				}
+				const access =
+					oauthCredentialAccount && account
+						? await checkAccountModel(account.providerFamily, credential.apiKey, model.model)
+						: undefined;
+				if (access) this.modelAccess.set(targetRef, access);
+				if (access?.state === "unsupported") {
+					return {
+						available: false,
+						health: "blocked",
+						circuitOpen: false,
+						accountState: "ready",
+						unavailableReason: access.reason,
+					};
+				}
 			}
 			const provider = await this.createProvider(loaded, parsed.value.targetId, parsed.value.modelId);
 			const available = await provider.available();
@@ -931,6 +976,8 @@ export class InferenceRouter {
 	}
 
 	invalidateCredentialState(): void {
+		resetAccountModelCache();
+		this.modelAccess.clear();
 		this.providerCache.clear();
 		this.observedTargetState.clear();
 		this.observedAccountState.clear();
@@ -1355,6 +1402,10 @@ export class InferenceRouter {
 					};
 				} catch (error) {
 					const message = formatExecutionError(error);
+					logger.warn("inference", `Inference agent target ${targetRef} failed`, {
+						targetRef,
+						error: message.slice(0, 200),
+					});
 					this.observeExecutionFailure(loaded.value, targetRef, message, error);
 					attempts.push({ targetRef, ok: false, durationMs: Date.now() - startedAt, error: message });
 					if (error instanceof PiAgentSessionTimeoutError || error instanceof PiProviderDeadlineError) break;
@@ -1735,6 +1786,8 @@ export class InferenceRouter {
 		const loaded = await this.loadConfig(refresh);
 		if (!loaded.ok) return loaded;
 		const snapshot = await this.runtimeSnapshot(loaded.value, refresh);
+		const targetRefs = allTargetRefs(loaded.value.config);
+		const failureCutoff = Date.now() - RECENT_FAILURE_TTL_MS;
 		const accounts = Object.fromEntries(
 			Object.entries(loaded.value.config.accounts).map(([accountId, account]) => [
 				accountId,
@@ -1779,7 +1832,7 @@ export class InferenceRouter {
 				defaultAgentId: defaultAgentIdForConfig(loaded.value.config),
 				policies: Object.keys(loaded.value.config.policies),
 				taskClasses: Object.keys(loaded.value.config.taskClasses),
-				targetRefs: allTargetRefs(loaded.value.config),
+				targetRefs,
 				workloadBindings: {
 					default: loaded.value.config.workloads?.default?.policy ?? loaded.value.config.workloads?.default?.target,
 					interactive:
@@ -1797,6 +1850,19 @@ export class InferenceRouter {
 				agents: Object.keys(loaded.value.config.agents),
 				configIssues: loaded.value.configIssues,
 				runtimeSnapshot: snapshot,
+				modelAccess: Object.fromEntries(
+					targetRefs.flatMap((ref) => {
+						const access = this.modelAccess.get(ref);
+						return access ? [[ref, access] as const] : [];
+					}),
+				),
+				recentFailures: Object.fromEntries(
+					targetRefs.flatMap((ref) => {
+						const failure = this.recentFailures.get(ref);
+						if (!failure || failure.at < failureCutoff) return [];
+						return [[ref, { at: new Date(failure.at).toISOString(), error: failure.error }] as const];
+					}),
+				),
 			},
 		};
 	}
