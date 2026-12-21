@@ -127,11 +127,15 @@ function run(): number {
 	}
 	const root = createHermeticRoot();
 	try {
-		const result = spawnSync(process.execPath, ["test", "--preload", HERMETIC_TEST_GUARD, ...process.argv.slice(2)], {
-			cwd: join(import.meta.dir, ".."),
-			env: buildHermeticEnvironment(process.env, root),
-			stdio: "inherit",
-		});
+		const result = spawnSync(
+			process.execPath,
+			["test", "--isolate=modules", "--preload", HERMETIC_TEST_GUARD, ...process.argv.slice(2)],
+			{
+				cwd: join(import.meta.dir, ".."),
+				env: buildHermeticEnvironment(process.env, root),
+				stdio: "inherit",
+			},
+		);
 		if (result.error) throw result.error;
 		return result.status ?? 1;
 	} finally {
