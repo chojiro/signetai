@@ -179,8 +179,11 @@ status API, and the dashboard warn about a target whose model the account does n
 could not be read. The list alone never blocks a target: ChatGPT can accept a model it does not list.
 When the provider rejects a target's model at request time, Signet blocks that target for 15 minutes
 and doctor reports it as broken with the provider's message. Refreshing status does not lift the
-block. It ends when the time runs out or when that target's configuration or its account's credential
-changes, including a replaced API key that a refreshed status or a routing decision has read.
+block. It ends when the time runs out, when that target's configuration changes on reload, or when the
+credential of its account changes through the daemon: signing in or out of that OAuth provider, or
+setting or deleting the secret named by the account's `credentialRef` with `signet secret` or the
+dashboard. A provider refreshing its own sign-in tokens is not a credential change. An API key read
+from an environment variable changes only when the daemon restarts, so change it there and restart.
 
 ### inference.targets
 
