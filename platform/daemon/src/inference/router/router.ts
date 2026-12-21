@@ -109,6 +109,7 @@ export interface InferenceExecutionAttempt {
 	readonly account?: string;
 	readonly kind?: RoutingTargetKind;
 	readonly billedCost?: number | null;
+	readonly running?: boolean;
 }
 
 export type RoutedInferenceFailureCause = "provider_unavailable" | "internal_error";
@@ -1433,6 +1434,7 @@ export class InferenceRouter {
 										targetRef,
 										...serving,
 										ok: false,
+										running: true,
 										durationMs: Date.now() - startedAt,
 										usage,
 										billedCost: billedCost(serving.kind, usage),

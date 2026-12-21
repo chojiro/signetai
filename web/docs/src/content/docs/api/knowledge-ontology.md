@@ -963,7 +963,9 @@ it had reached. ACPX targets report usage only when their run ends.
 `inferenceTargets` lists each attempt in
 order with `targetRef`, `account`, `kind` (the account kind that paid for it),
 `ok`, `tokens`, and its billed `cost`; it is `null` for passes recorded before
-version 202 and for passes that ended before calling a model. Older passes
+version 202 and for passes that ended before calling a model. The attempt still
+in flight when usage was last recorded also has `running: true` and `ok: false`;
+on a pass that is no longer running, that attempt was interrupted. Older passes
 keep the cost they were recorded with, which for subscription accounts was a
 list-price estimate. `policyHash` and `policySource` are `null` for passes
 recorded before policies were tracked.
