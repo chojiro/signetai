@@ -123,6 +123,8 @@ Scheduled Dreaming passes run only while Dreaming and Pipeline V2 are enabled, t
 
 Fresh installs enable Dreaming by default. If no inference provider is connected, the scheduler reports `blocked` with `reason: "inference_unavailable"`, runs no passes, rechecks every 30 seconds, and resumes once the Dreaming route resolves. `signet setup --enable-dreaming` turns Dreaming on for an existing workspace.
 
+Each `MEMORY.md` head belongs to one agent, so a content pass runs as the agent whose scope it curates and covers only that scope. With several agents, each agent's backlog gets its own content pass under its own agent id, and the agent's inference routing applies to it. Hygiene and compact passes can still cover several scopes at once. A failed pass backs off every scope it covered: the next attempt waits 10 minutes after the first failure and twice as long after each further one, and five failures in a row halt the scope for 24 hours.
+
 Retired extraction, write-gate, and legacy provider-routing keys are rejected when the config loads. See [Pipeline configuration](/configuration/pipeline/) for supported controls and [Inference and routing](/configuration/inference-routing/) for model selection.
 
 ## Explicit ontology extraction
