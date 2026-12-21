@@ -11,6 +11,7 @@ pub mod v199_integrity_checkpoints;
 mod v200_capture_job_lifecycle;
 mod v201_artifact_head_freshness;
 mod v202_dreaming_pass_inference_targets;
+mod v203_dreaming_attention_write_id;
 
 #[derive(serde::Serialize)]
 #[cfg_attr(feature = "typegen", derive(ts_rs::TS, schemars::JsonSchema))]

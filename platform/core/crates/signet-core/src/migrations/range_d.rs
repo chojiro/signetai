@@ -43,4 +43,11 @@ pub(super) const MIGRATIONS: &[Migration] = &[
         artifacts: Some(super::v202_dreaming_pass_inference_targets::ARTIFACTS),
         foreign_keys_off: false,
     },
+    Migration {
+        version: 203,
+        name: "Dreaming attention write identity",
+        up: super::v203_dreaming_attention_write_id::up,
+        artifacts: Some(super::v203_dreaming_attention_write_id::ARTIFACTS),
+        foreign_keys_off: false,
+    },
 ];

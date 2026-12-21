@@ -21,7 +21,7 @@ function catalogue(db: Connection): ParityConnection {
 	};
 }
 const inspector = open(":memory:", OPTIONS);
-const addedVersions = [197, 198, 199, 200, 201, 202] as const;
+const addedVersions = [197, 198, 199, 200, 201, 202, 203] as const;
 const artifacts = addedVersions.flatMap((version) => {
 	const migration = inspector.call<{ readonly tables: readonly string[]; readonly indexes: readonly string[] }>(
 		"schema.migration_artifacts",
@@ -31,11 +31,12 @@ const artifacts = addedVersions.flatMap((version) => {
 });
 inspector.close();
 const owned = new Set([...artifacts, "idx_recovery_embeddings_duplicate"]);
+const addedVersionValues = new Set<string>(addedVersions.map(String));
 const addedColumns: Readonly<Record<string, { readonly column: string; readonly sql: string }>> = {
 	transcript_capture_jobs: { column: "lifecycle_token", sql: ", lifecycle_token TEXT NOT NULL DEFAULT ''" },
 	dreaming_passes: { column: "inference_targets_json", sql: ", inference_targets_json TEXT" },
+	dreaming_attention: { column: "write_id", sql: ", write_id TEXT" },
 };
-const addedVersionValues = new Set<string>(addedVersions.map(String));
 const artifactFreshness = {
 	current:
 		"OLD.is_deleted IS NOT NEW.is_deleted OR (OLD.ended_at IS NOT NULL AND (OLD.content IS NOT NEW.content OR NEW.ended_at IS NULL))",
