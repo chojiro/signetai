@@ -7,7 +7,7 @@ import { resolveKnowledgeReadScope } from "./read-scope";
 import { listDreamingAttention } from "../../dreaming/operations/capabilities";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { parseSimpleYaml, resolveAgentConfigFile } from "@signet/core";
+import { configuredAgent } from "../../config/workspace-settings";
 import { changePipelinePause } from "../../workers/pipeline-control";
 import { IdentityError } from "../../auth/organization-store";
 import type { Context, Hono } from "hono";
@@ -450,14 +450,7 @@ export function registerPipelineRoutes(app: Hono): void {
 				)) ?? null;
 		} catch {}
 
-		let agentCreatedAt: string | null = null;
-		try {
-			const path = resolveAgentConfigFile(AGENTS_DIR);
-			if (path !== null) {
-				const agent = parseSimpleYaml(readFileSync(path, "utf-8")).agent as Record<string, unknown> | undefined;
-				if (agent?.created) agentCreatedAt = String(agent.created);
-			}
-		} catch {}
+		const agentCreatedAt = configuredAgent(AGENTS_DIR).created ?? null;
 
 		let transcriptCapture:
 			| {

@@ -26,8 +26,6 @@ import {
 	DAEMON_RUNTIME_ENV,
 	formatWorkspacePreflightError,
 	identityModeManagesFiles,
-	loadConfiguredHarnesses,
-	loadIdentityMode,
 	loadSourcesConfig,
 	normalizeAgentRosterEntry,
 	parseRoutingConfig,
@@ -204,6 +202,7 @@ import {
 	readRuntimeConfig,
 	retiredDreamingIdentityFiles,
 } from "./config/memory-config";
+import { configuredHarnesses, configuredIdentityMode } from "./config/workspace-settings";
 import { registerGlobalMiddleware } from "./http/server/middleware";
 import {
 	cancelParkedMigrationReverify,
@@ -773,7 +772,7 @@ function startTelemetry(memoryCfg: ResolvedMemoryConfig): TelemetryCollector | u
 }
 
 async function syncHarnessConfigs() {
-	const identityMode = loadIdentityMode(AGENTS_DIR);
+	const identityMode = configuredIdentityMode(AGENTS_DIR);
 	if (!identityModeManagesFiles(identityMode)) {
 		await cleanupStaleHarnessIdentity();
 		await ensureArchitectureDoc();
@@ -781,7 +780,7 @@ async function syncHarnessConfigs() {
 	}
 	const agentsMdPath = join(AGENTS_DIR, "AGENTS.md");
 	if (!existsSync(agentsMdPath)) return;
-	const activeHarnesses = new Set(loadConfiguredHarnesses(AGENTS_DIR));
+	const activeHarnesses = new Set(configuredHarnesses(AGENTS_DIR));
 
 	const rawContent = await readFileAsync(agentsMdPath, "utf8");
 	const content = stripSignetBlock(rawContent);
@@ -878,7 +877,7 @@ ${fileList}
 	await ensureArchitectureDoc();
 }
 async function cleanupStaleHarnessIdentity(): Promise<void> {
-	const activeHarnesses = new Set(loadConfiguredHarnesses(AGENTS_DIR));
+	const activeHarnesses = new Set(configuredHarnesses(AGENTS_DIR));
 	const targets: Array<{ path: string; harness: string }> = [];
 
 	const opencodeDir = join(homedir(), ".config", "opencode");
@@ -1875,7 +1874,7 @@ function buildTelemetryConfigSnapshot(agentsDir: string, memoryCfg: ResolvedMemo
 		embeddingProvider: memoryCfg.embedding.provider,
 		embeddingModel: memoryCfg.embedding.model,
 		inferenceMode: configuredInferenceMode(agentsDir),
-		harnesses: [...new Set(loadConfiguredHarnesses(agentsDir))].sort().join(","),
+		harnesses: [...new Set(configuredHarnesses(agentsDir))].sort().join(","),
 	};
 }
 
