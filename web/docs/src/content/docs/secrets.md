@@ -3,7 +3,7 @@ title: "Secrets"
 description: "Store and use sensitive values without writing them into configuration or prompts."
 ---
 
-Signet secrets use a shared encrypted store in `@signet/core`. Local read, put, list, has, and delete commands can access that store directly when the daemon is not running. While a daemon is running, `signet secret put` and `signet secret delete` always go through it, even when the CLI cannot reach the native keyring. If the daemon rejects the change, the command fails; it never writes the store directly behind a running daemon. The CLI and API deliberately expose names and status, not raw stored values.
+Signet secrets use a shared encrypted store in `@signet/core`. Local read, put, list, has, and delete commands can access that store directly when the daemon is not running. While a daemon owns the workspace (holds its runtime `daemon.lock`), `signet secret put` and `signet secret delete` always go through that daemon, even when the CLI cannot reach the native keyring. Before sending any secret request, the CLI checks that the daemon it reached reports the same workspace path in `/health`. If the daemon serves another workspace, cannot be reached, or rejects the change, the command fails with an error naming both paths; set `SIGNET_DAEMON_URL` to the right daemon or stop it to work offline. The CLI never writes the store directly behind the owning daemon and never sends one workspace's secret operation to another workspace's daemon. When no daemon owns the workspace, the CLI writes the store directly and holds the workspace's owner lock while it does. The CLI and API deliberately expose names and status, not raw stored values.
 
 ## Basic commands
 
