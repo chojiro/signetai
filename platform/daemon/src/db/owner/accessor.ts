@@ -42,7 +42,10 @@ import {
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import {
+	attempt,
 	rollbackActiveTransaction,
+	TransactionRollbackError,
+	transactionActive,
 	activeVectorProjectionTable,
 	withFtsAdmissionWrites,
 	resolveSqliteJournalConfig,
@@ -1953,6 +1956,14 @@ function createAccessor(
 		}
 	}
 	function retireStaleWriter(error: unknown): unknown {
+		if (error instanceof TransactionRollbackError) {
+			if (writerAvailable) {
+				releaseConnectionStatements(writeConn);
+				writeConn.close(true);
+				writerAvailable = false;
+			}
+			return error;
+		}
 		if (!(error instanceof Error) || !("code" in error) || error.code !== "STALE_EPOCH") return error;
 		if (!retireWrites) return new DbOwnerEpochRetiredError();
 		retireWrites();
@@ -2127,9 +2138,20 @@ function createAccessor(
 		});
 	}
 
-	function releaseRead(conn: SqliteDatabase): void {
-		releaseConnectionStatements(conn);
-		readInUse.delete(conn);
+	function releaseRead(released: SqliteDatabase): void {
+		releaseConnectionStatements(released);
+		readInUse.delete(released);
+		let conn = released;
+		if (transactionActive(released) === true) {
+			released.close(true);
+			const replacement = readWaiters.length === 0 ? undefined : attempt(openReadConnection);
+			if (replacement === undefined) {
+				updateQueueTelemetry();
+				return;
+			}
+			readInUse.delete(replacement);
+			conn = replacement;
+		}
 		const waiter = readWaiters.shift();
 		if (waiter) {
 			clearTimeout(waiter.timer);

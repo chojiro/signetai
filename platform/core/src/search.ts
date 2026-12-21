@@ -1,4 +1,4 @@
-import { rollbackActiveTransaction } from "./attempt";
+import { rollbackActiveTransaction, TransactionRollbackError } from "./attempt";
 import { createRequire } from "node:module";
 import { DEFAULT_HYBRID_ALPHA } from "./constants";
 import {
@@ -548,7 +548,7 @@ export function vectorSearchWithMetadata(
 						),
 					);
 				} catch (error) {
-					if (error instanceof VectorAdmissionLimitError) throw error;
+					if (error instanceof VectorAdmissionLimitError || error instanceof TransactionRollbackError) throw error;
 					throw new VectorAdmissionLimitError("vector_shard_native_failed");
 				}
 				return;
@@ -610,6 +610,7 @@ export function vectorSearchWithMetadata(
 			results.splice(limit);
 		});
 	} catch (error) {
+		if (error instanceof TransactionRollbackError) throw error;
 		if (error instanceof VectorAdmissionLimitError)
 			return {
 				results: [],
@@ -623,6 +624,7 @@ export function vectorSearchWithMetadata(
 			});
 			return fallback ?? { results: [], completeness: "unavailable" };
 		} catch (fallbackError) {
+			if (fallbackError instanceof TransactionRollbackError) throw fallbackError;
 			console.warn("Vector search failed, including bounded cosine fallback:", fallbackError, error);
 			return { results: [], completeness: "unavailable" };
 		}

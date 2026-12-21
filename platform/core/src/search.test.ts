@@ -1,9 +1,10 @@
-import { Database } from "bun:sqlite";
+import { Database, type SQLQueryBindings } from "bun:sqlite";
 import { describe, expect, it } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { getLoadablePath as findSqliteVecExtension } from "sqlite-vec";
+import { TransactionRollbackError } from "./attempt";
 import { vectorSearch, vectorSearchWithMetadata } from "./search";
 import { localAllReadScope } from "./read-scope";
 
@@ -23,6 +24,44 @@ function fixtureScope(db: Database) {
 }
 
 describe("vector search fallback", () => {
+	it("propagates a failed rollback instead of degrading on a poisoned connection", () => {
+		const raw = new Database(":memory:");
+		raw.exec(`
+			CREATE TABLE memories (id TEXT PRIMARY KEY, type TEXT, source_type TEXT);
+			CREATE TABLE embeddings (id TEXT PRIMARY KEY, source_id TEXT NOT NULL, dimensions INTEGER NOT NULL, vector BLOB);
+			INSERT INTO memories VALUES ('memory-fact', 'fact', NULL);
+		`);
+		raw
+			.prepare("INSERT INTO embeddings(id,source_id,dimensions,vector) VALUES (?, ?, ?, ?)")
+			.run("embedding-fact", "memory-fact", 3, new Float32Array([1, 0, 0]));
+		const readScope = fixtureScope(raw);
+		const faulty = {
+			get inTransaction(): boolean {
+				return raw.inTransaction;
+			},
+			exec(sql: string): void {
+				if (sql === "ROLLBACK") throw new Error("injected rollback failure");
+				raw.exec(sql);
+			},
+			prepare(sql: string) {
+				if (sql.includes("vec_")) throw new Error("injected primary failure");
+				return raw.prepare<Record<string, unknown>, SQLQueryBindings[]>(sql);
+			},
+		};
+		let thrown: unknown;
+		try {
+			vectorSearchWithMetadata(faulty, new Float32Array([1, 0, 0]), { readScope, maxScanRows: 10 });
+		} catch (error) {
+			thrown = error;
+		}
+		expect(thrown).toBeInstanceOf(TransactionRollbackError);
+		if (!(thrown instanceof TransactionRollbackError)) throw new Error("expected a rollback error");
+		expect(String(thrown.cleanup)).toContain("injected rollback failure");
+		expect(raw.inTransaction).toBe(true);
+		raw.exec("ROLLBACK");
+		raw.close();
+	});
+
 	it("returns bounded cosine matches when sqlite-vec is unavailable", () => {
 		const raw = new Database(":memory:");
 		raw.exec(`
