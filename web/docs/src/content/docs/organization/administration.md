@@ -134,7 +134,7 @@ signet embed backfill --dry-run --wait --json
 ```
 
 - Queue commands preview by default. Add `--apply` to make changes.
-- `--tables capture` retries quarantined transcript captures for the selected agent. **Settings → Instance health** shows how many are quarantined.
+- `--tables capture` retries dead and quarantined transcript captures for the selected agent. **Settings → Instance health** shows how many are quarantined.
 - Against an organization, `--max-batch` defaults to 20 rows and accepts at most 100. The command help lists both the local and organization values.
 - Queue changes and backfills need the `admin` role. `signet embed audit` needs `diagnostics`.
 - Pass `--agent <id>` to choose the agent. Otherwise backfill uses your default write agent.

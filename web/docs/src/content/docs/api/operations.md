@@ -302,7 +302,7 @@ Transcript capture and artifact diagnostics for one agent.
 | `artifacts` | `manifests`, `transcriptArtifacts`, `summaryArtifacts`, `pendingSummaries`, `failedSummaries`, `missingTranscriptArtifacts`, `missingSummaryArtifacts`. |
 | `audit` | `{ latestLogs, finalLogs, newestAuditAt }`. For agent-scoped requests the counts are `0` and `omittedReason` explains that legacy audit logs are not agent-scoped. |
 
-Quarantined captures are retried with
+Dead and quarantined captures are retried with
 [`POST /api/diagnostics/queue/repair`](/api/health-status/#post-apidiagnosticsqueuerepair)
 and `tables: ["capture"]`.
 

@@ -490,8 +490,8 @@ transcript content.
 `dead` (attempts exhausted), `quarantined`, `deferred`, or `dropped`. A
 quarantined capture was running when the daemon crashed twice in a row; it is
 not retried automatically and `error` starts with `crashed_daemon`. An
-administrator can retry it with the queue `requeue` action and
-`tables: ["capture"]`.
+administrator can retry dead and quarantined captures with the queue
+`requeue` action and `tables: ["capture"]`.
 
 Returns `404` when the job does not exist or the caller cannot read its
 session.
