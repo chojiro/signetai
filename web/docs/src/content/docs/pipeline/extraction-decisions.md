@@ -92,7 +92,7 @@ The daemon validates every operation, citation, and target before writing. Check
 Writes are bounded and ordered, not globally atomic:
 
 - One request carries at most 100 operations.
-- The daemon applies them in writer transactions of at most 10 operations or about 50 ms each, so a large request does not hold the SQLite write lock for long.
+- The DB owner validates and applies them as background work in short steps: validation in slices of about 50 ms and one writer transaction per operation. Prompt hooks and recall run between those steps, so a large request does not stall them.
 - Each operation runs inside its own savepoint. A failed operation rolls back alone and does not stop later operations.
 - If a writer transaction fails after earlier transactions committed, the result has `retryable: true` and `retryFrom`, the index of the first uncommitted operation. Retry only that suffix.
 
