@@ -460,7 +460,7 @@ export interface DbOwnerMaintenance {
 	readonly owner: DbOwnerClient;
 	readonly backfillFts: (options?: FtsBackfillOptions) => Promise<FtsBackfillResult>;
 	readonly rebuildFts: (options?: FtsBackfillOptions) => Promise<FtsBackfillResult>;
-	readonly queueIsHealthy: () => Promise<boolean>;
+	readonly queueIsHealthy: (options?: DbOwnerMaintenanceOptions) => Promise<boolean>;
 	readonly dreamingHygieneAttention: (
 		input: DbOwnerDreamingHygieneAttention,
 		options?: DbOwnerMaintenanceOptions,
@@ -552,6 +552,7 @@ async function submit<Result>(
 	operation: string,
 	deadlineMs: number,
 	estimatedWorkUnits: number,
+	signal?: AbortSignal,
 ): Promise<Result> {
 	const handle = client.submit<Result>(request, {
 		operation,
@@ -559,6 +560,7 @@ async function submit<Result>(
 		deadlineMs,
 		estimatedWorkUnits,
 	});
+	signal?.addEventListener("abort", () => handle.cancel(), { once: true });
 	return await handle.result;
 }
 
@@ -1010,7 +1012,7 @@ export async function closeRegisteredDbOwnerMaintenance(): Promise<void> {
 export function createDbOwnerMaintenance(options: CreateDbOwnerMaintenanceOptions): DbOwnerMaintenance {
 	const owner = options.owner ?? createDbOwnerClient({ dbPath: options.dbPath });
 	const ownsOwner = options.owner === undefined;
-	const queueIsHealthy = async (): Promise<boolean> => {
+	const queueIsHealthy = async (queueOptions: DbOwnerMaintenanceOptions = {}): Promise<boolean> => {
 		const now = Date.now();
 		const row = await submit<{
 			readonly depth: number;
@@ -1037,8 +1039,9 @@ export function createDbOwnerMaintenance(options: CreateDbOwnerMaintenanceOption
 				),
 			},
 			"maintenance.queue.health",
-			10_000,
+			Math.max(1, Math.min(10_000, queueOptions.deadlineMs ?? 10_000)),
 			1,
+			queueOptions.signal,
 		);
 		if (row == null) return false;
 		const oldestAgeSec = row.oldest ? Math.max(0, (now - new Date(row.oldest).getTime()) / 1000) : 0;
