@@ -11,7 +11,7 @@ Every reader uses `agent.yaml` in the workspace root. If the workspace instead h
 
 ## Startup migrations
 
-Each time the daemon starts, it upgrades `agent.yaml` in place before loading it. The migrations run as one pass over the parsed YAML document, so they change only the exact keys listed below and keep comments and formatting. Only the steps newer than the file's top-level `configVersion` run. The pass then writes a single `configVersion` line with the current version, `9`, replacing any earlier one, and saves the original file as `agent.yaml.v<old version>.bak`. A file that is already at version `9` is not touched. `signet setup` writes `configVersion: 9`. If the file cannot be parsed, the daemon logs the error and continues to load the file as-is; the loader then reports the problem.
+Each time the daemon starts, it upgrades `agent.yaml` in place before loading it. The migrations run as one pass over the parsed YAML document, so they change only the exact keys listed below and keep comments and formatting. Only the steps newer than the file's top-level `configVersion` run. The pass then writes a single `configVersion` line with the current version, `9`, replacing any earlier one, and saves the original file as `agent.yaml.v<old version>.bak`. A file that is already at version `9` is not touched. `signet setup` writes `configVersion: 9`. If the file cannot be parsed, or repeats any key other than `configVersion`, the migration leaves it untouched and logs the error, and the loader then refuses the file with the same problem. Repeated `configVersion` lines are the only duplicate the migration repairs.
 
 The migrations:
 
