@@ -150,7 +150,7 @@ function withReadTransaction(db: SQLiteDatabase, read: () => void): void {
 		read();
 		db.exec("COMMIT");
 	} catch (error) {
-		rollbackActiveTransaction({ exec: (sql) => db.exec?.(sql) });
+		rollbackActiveTransaction(db, error);
 		throw error;
 	}
 }

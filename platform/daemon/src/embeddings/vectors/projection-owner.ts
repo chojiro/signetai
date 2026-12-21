@@ -39,7 +39,7 @@ export function executeEmbeddingProjection(
 		db.exec("COMMIT");
 		return result;
 	} catch (error) {
-		rollbackActiveTransaction(db);
+		rollbackActiveTransaction(db, error);
 		throw error;
 	}
 }

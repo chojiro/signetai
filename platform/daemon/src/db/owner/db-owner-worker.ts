@@ -23,7 +23,9 @@ import { ownerAdmittedScan } from "./native";
 import { resolveWriteCompartmentParameterInTx } from "./helpers";
 import { dirname, resolve } from "node:path";
 import {
+	attempt as attemptOrUndefined,
 	rollbackActiveTransaction,
+	TransactionRollbackError,
 	withWritePrincipal,
 	deleteCompartmentVectors,
 	activeVectorProjectionTable,
@@ -50,6 +52,7 @@ import type {
 	DbOwnerNativeMemoryIndex,
 	DbOwnerParameter,
 	DbOwnerRecallPayload,
+	DbOwnerSerializedError,
 	DbOwnerStatement,
 	DbOwnerVectorSearchPayload,
 } from "./protocol";
@@ -123,7 +126,8 @@ class DbOwnerCancellationRequested extends Error {
 }
 
 const PARENT_SHUTDOWN_GRACE_MS = 10_000;
-const ORPHAN_FLUSH_GRACE_MS = 1_000;
+const OWNER_EXIT_FLUSH_GRACE_MS = 10_000;
+const ORPHAN_EXIT_CODE = 1;
 
 export function shouldRecordDbOwnerCancellation(
 	jobId: string,
@@ -191,10 +195,7 @@ export function runDbOwnerWorker(): void {
 		workspaceRoot = layout.root;
 		return workspaceRoot;
 	}
-	const closeAndExit = (code: number): never => {
-		if (parentWatch !== undefined) clearInterval(parentWatch);
-		if (ftsRepairTimer !== undefined) clearTimeout(ftsRepairTimer);
-		if (graceTimer !== undefined) clearTimeout(graceTimer);
+	const terminate = (code: number): never => {
 		try {
 			try {
 				readDb?.close(true);
@@ -205,41 +206,72 @@ export function runDbOwnerWorker(): void {
 			process.exit(code);
 		}
 	};
-
-	let orphanExit = false;
+	let exiting = false;
+	function retire(code: number, frames: readonly string[]): void {
+		if (exiting) return;
+		exiting = true;
+		if (parentWatch !== undefined) clearInterval(parentWatch);
+		if (ftsRepairTimer !== undefined) clearTimeout(ftsRepairTimer);
+		if (graceTimer !== undefined) clearTimeout(graceTimer);
+		const exit = (): void => {
+			terminate(code);
+		};
+		setTimeout(exit, OWNER_EXIT_FLUSH_GRACE_MS);
+		for (const frame of frames) process.stdout.write(frame);
+		if (attemptOrUndefined(() => process.stdout.end(exit)) === undefined) exit();
+	}
+	const closeAndExit = (code: number): void => {
+		retire(code, []);
+	};
 	function orphanedBy(error: unknown): boolean {
 		return (
 			(typeof error === "object" && error !== null && "code" in error && error.code === "OWNER_ORPHANED") ||
 			ownerOrphaned()
 		);
 	}
-	function exitAsOrphan(jobId: string, metrics: { readonly startedAt: number; readonly finishedAt: number }): void {
-		if (orphanExit) return;
-		orphanExit = true;
-		const frames = [
+	function terminalFailure(
+		jobId: string | null,
+		error: DbOwnerSerializedError,
+		metrics?: { readonly startedAt: number; readonly finishedAt: number },
+	): readonly string[] {
+		if (jobId === null) return [];
+		return [
 			...encodeDbOwnerMessage(
 				JSON.stringify({
 					type: "result",
 					jobId,
 					outcome: "failed",
-					error: { name: "DbOwnerError", code: "OWNER_ORPHANED", message: "DB owner parent exited; commit refused" },
+					error,
 					metrics,
 					authorityVersion: `${authorityInstance}:${authorityEpoch}`,
 				}),
 			),
 		];
-		const exit = (): void => {
-			closeAndExit(1);
-		};
-		setTimeout(exit, ORPHAN_FLUSH_GRACE_MS);
-		frames.forEach((frame, index) => {
-			process.stdout.write(frame, index === frames.length - 1 ? exit : undefined);
-		});
-		if (frames.length === 0) exit();
+	}
+	function exitAsOrphan(
+		jobId: string | null,
+		metrics?: { readonly startedAt: number; readonly finishedAt: number },
+	): void {
+		retire(
+			ORPHAN_EXIT_CODE,
+			terminalFailure(
+				jobId,
+				{ name: "DbOwnerError", code: "OWNER_ORPHANED", message: "DB owner parent exited; commit refused" },
+				metrics,
+			),
+		);
+	}
+	function exitWithPoisonedConnection(
+		jobId: string | null,
+		error: TransactionRollbackError,
+		metrics?: { readonly startedAt: number; readonly finishedAt: number },
+	): void {
+		writeDiagnostic(`DB owner rollback failed with a transaction still active; retiring: ${String(error.cleanup)}`);
+		retire(1, terminalFailure(jobId, serializeError(error.original), metrics));
 	}
 
 	function send(event: DbOwnerEvent): void {
-		if (orphanExit) return;
+		if (exiting) return;
 		if (authorityEpochReady && !staleEpoch && event.type === "result" && !ownerOrphaned()) {
 			const epoch = db.prepare("SELECT epoch FROM temp.signet_authority_epoch WHERE id=1").get()?.epoch;
 			if (typeof epoch !== "number" || !Number.isSafeInteger(epoch) || epoch < 0)
@@ -298,11 +330,11 @@ export function runDbOwnerWorker(): void {
 		db = coreConnection;
 	} catch (error) {
 		send({ type: "fatal", error: serializeError(error) });
-		closeAndExit(1);
+		terminate(1);
 	}
-	if (db === undefined) closeAndExit(1);
+	if (db === undefined) terminate(1);
 	parentWatch = setInterval(() => {
-		if (process.ppid !== parentPid) closeAndExit(0);
+		if (process.ppid !== parentPid) exitAsOrphan(activeJobId);
 	}, 50);
 	parentWatch.unref();
 
@@ -357,7 +389,7 @@ export function runDbOwnerWorker(): void {
 				commit(context);
 				return result;
 			} catch (error) {
-				rollbackActiveTransaction(db);
+				rollbackActiveTransaction(db, error);
 				if (!isBusyError(error) || attempt >= BUSY_RETRIES) throw error;
 				wait(BUSY_BACKOFF_MS * 2 ** attempt);
 			}
@@ -558,7 +590,7 @@ export function runDbOwnerWorker(): void {
 			commit(context);
 			return enforceResultLimit({ sql: "db-owner-batch", result: "all" }, results) as readonly unknown[];
 		} catch (error) {
-			rollbackActiveTransaction(db);
+			rollbackActiveTransaction(db, error);
 			throw error;
 		}
 	}
@@ -579,7 +611,7 @@ export function runDbOwnerWorker(): void {
 			commit(context);
 			return result;
 		} catch (error) {
-			rollbackActiveTransaction(db);
+			rollbackActiveTransaction(db, error);
 			throw error;
 		}
 	}
@@ -602,7 +634,7 @@ export function runDbOwnerWorker(): void {
 			commit(context);
 			return result;
 		} catch (error) {
-			rollbackActiveTransaction(db);
+			rollbackActiveTransaction(db, error);
 			throw error;
 		}
 	}
@@ -617,7 +649,7 @@ export function runDbOwnerWorker(): void {
 			commit(context);
 			return result;
 		} catch (error) {
-			rollbackActiveTransaction(db);
+			rollbackActiveTransaction(db, error);
 			throw error;
 		}
 	}
@@ -639,7 +671,7 @@ export function runDbOwnerWorker(): void {
 			commit(context);
 			return result;
 		} catch (error) {
-			rollbackActiveTransaction(db);
+			rollbackActiveTransaction(db, error);
 			if (error instanceof VectorRepairAbortError) throw new DbOwnerCancellationRequested();
 			throw error;
 		}
@@ -666,7 +698,7 @@ export function runDbOwnerWorker(): void {
 			commit(context);
 			return candidates.length;
 		} catch (error) {
-			rollbackActiveTransaction(db);
+			rollbackActiveTransaction(db, error);
 			throw error;
 		}
 	}
@@ -707,7 +739,7 @@ export function runDbOwnerWorker(): void {
 			commit(context);
 			return selection;
 		} catch (error) {
-			rollbackActiveTransaction(db);
+			rollbackActiveTransaction(db, error);
 			throw error;
 		}
 	}
@@ -827,7 +859,7 @@ export function runDbOwnerWorker(): void {
 			commit(context);
 			return affected;
 		} catch (error) {
-			rollbackActiveTransaction(db);
+			rollbackActiveTransaction(db, error);
 			throw error;
 		}
 	}
@@ -851,7 +883,7 @@ export function runDbOwnerWorker(): void {
 			commit(context);
 			return { upserted: inputs.length };
 		} catch (error) {
-			rollbackActiveTransaction(db);
+			rollbackActiveTransaction(db, error);
 			throw error;
 		}
 	}
@@ -894,7 +926,7 @@ export function runDbOwnerWorker(): void {
 			commit(context);
 			return result;
 		} catch (error) {
-			rollbackActiveTransaction(db);
+			rollbackActiveTransaction(db, error);
 			throw error;
 		}
 	}
@@ -1044,7 +1076,7 @@ export function runDbOwnerWorker(): void {
 				database.exec("COMMIT");
 				if (context) context.committed = true;
 			} catch (error) {
-				rollbackActiveTransaction(database);
+				rollbackActiveTransaction(database, error);
 				throw error;
 			}
 			embedded++;
@@ -1145,7 +1177,7 @@ export function runDbOwnerWorker(): void {
 				embeddingProviderUnavailable: embeddingResult.providerUnavailable,
 			};
 		} catch (error) {
-			rollbackActiveTransaction(db);
+			rollbackActiveTransaction(db, error);
 			throw error;
 		}
 	}
@@ -1160,7 +1192,7 @@ export function runDbOwnerWorker(): void {
 			commit(context);
 			return result;
 		} catch (error) {
-			rollbackActiveTransaction(db);
+			rollbackActiveTransaction(db, error);
 			throw error;
 		}
 	}
@@ -1175,7 +1207,7 @@ export function runDbOwnerWorker(): void {
 			commit(context);
 			return result;
 		} catch (error) {
-			rollbackActiveTransaction(db);
+			rollbackActiveTransaction(db, error);
 			throw error;
 		}
 	}
@@ -1503,7 +1535,7 @@ export function runDbOwnerWorker(): void {
 				commit(context);
 				return applied;
 			} catch (error) {
-				rollbackActiveTransaction(db);
+				rollbackActiveTransaction(db, error);
 				throw error;
 			}
 		}
@@ -1536,7 +1568,7 @@ export function runDbOwnerWorker(): void {
 				context.committed = true;
 				return { ok: true };
 			} catch (error) {
-				rollbackActiveTransaction(db);
+				rollbackActiveTransaction(db, error);
 				throw error;
 			}
 		}
@@ -1780,7 +1812,7 @@ export function runDbOwnerWorker(): void {
 				commit(context);
 				return changed;
 			} catch (error) {
-				rollbackActiveTransaction(db);
+				rollbackActiveTransaction(db, error);
 				throw error;
 			}
 		}
@@ -1823,7 +1855,7 @@ export function runDbOwnerWorker(): void {
 				commit(context);
 				return { purged: purged + transcriptPurged };
 			} catch (error) {
-				rollbackActiveTransaction(db);
+				rollbackActiveTransaction(db, error);
 				throw error;
 			}
 		}
@@ -1897,7 +1929,7 @@ export function runDbOwnerWorker(): void {
 				commit(context);
 				return result;
 			} catch (error) {
-				rollbackActiveTransaction(db);
+				rollbackActiveTransaction(db, error);
 				throw error;
 			}
 		}
@@ -2003,7 +2035,7 @@ export function runDbOwnerWorker(): void {
 	function repairFtsBatch(): void {
 		ftsRepairDue = false;
 		if (coreConnection.epoch === 0) return;
-		if (staleEpoch || orphanExit) return;
+		if (staleEpoch || exiting) return;
 		if (writeBlocked) {
 			scheduleFtsRepair(1000);
 			return;
@@ -2020,7 +2052,7 @@ export function runDbOwnerWorker(): void {
 					repairFtsAdmissionStepInTx(db, base, 100, performance.now() + 20);
 					db.exec("COMMIT");
 				} catch (error) {
-					rollbackActiveTransaction(db);
+					rollbackActiveTransaction(db, error);
 					throw error;
 				}
 				pending = true;
@@ -2028,19 +2060,26 @@ export function runDbOwnerWorker(): void {
 			}
 			ftsRepairBackoff = 25;
 			if (pending) scheduleFtsRepair();
-		} catch {
+		} catch (error) {
+			if (orphanedBy(error instanceof TransactionRollbackError ? error.original : error)) {
+				exitAsOrphan(null);
+				return;
+			}
+			if (error instanceof TransactionRollbackError) {
+				exitWithPoisonedConnection(null, error);
+				return;
+			}
 			scheduleFtsRepair(ftsRepairBackoff);
 			ftsRepairBackoff = Math.min(1000, ftsRepairBackoff * 2);
 			writeDiagnostic("FTS partition repair deferred; durable progress is retained");
-		} finally {
-			db.exec("PRAGMA busy_timeout=5000");
 		}
+		db.exec("PRAGMA busy_timeout=5000");
 	}
 	function runNext(): void {
 		if (draining) return;
 		draining = true;
 		const next = async (): Promise<void> => {
-			if (orphanExit) return;
+			if (exiting) return;
 			if (ftsRepairDue) repairFtsBatch();
 			const hold = maintenanceHoldMs();
 			if (hold > 0) {
@@ -2082,8 +2121,10 @@ export function runDbOwnerWorker(): void {
 				if (typeof error === "object" && error !== null && "code" in error && error.code === "STALE_EPOCH") {
 					staleEpoch = true;
 				}
-				if (orphanedBy(error)) {
+				if (orphanedBy(error instanceof TransactionRollbackError ? error.original : error)) {
 					exitAsOrphan(job.id, { startedAt, finishedAt: Date.now() });
+				} else if (error instanceof TransactionRollbackError) {
+					exitWithPoisonedConnection(job.id, error, { startedAt, finishedAt: Date.now() });
 				} else if (error instanceof DbOwnerCancellationRequested) {
 					result(job.id, "cancelled", undefined, { startedAt, finishedAt: Date.now() });
 				} else {
@@ -2194,7 +2235,8 @@ export function runDbOwnerWorker(): void {
 		}
 	});
 	process.stdin.on("end", () => {
-		closeAndExit(0);
+		if (process.ppid !== parentPid) exitAsOrphan(activeJobId);
+		else closeAndExit(0);
 	});
 
 	void activeJobId;
