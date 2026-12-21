@@ -255,7 +255,7 @@ startup with the bootstrap body, and while the DB owner is retired.
 | `pipelineV2` | The resolved `memory.pipelineV2` config block. |
 | `telemetryDisabledByEnv` | Boolean. |
 | `pipeline.queue` | Queue counts for `memory` and `summary` (`pending`, `leased`, `completed`, `failed`, `dead`, `oldestAgeSec`, `oldestDeadAgeSec`, `lastError`, `completeness`). This snapshot does not block on the database; zero counts with `completeness: "unknown"` are not verified zeros. Use [`GET /api/diagnostics/queue`](#get-apidiagnosticsqueue) for counted values. |
-| `pipeline.dreaming` | The latest periodic Dreaming scheduler decision, or `null` before the worker starts. |
+| `pipeline.dreaming` | The latest periodic Dreaming scheduler decision, or `null` before the worker starts. `scanFailures` (the agent ids of recent failed attention scans) is included only for the local operator. |
 | `dreaming` | `{ enabled, workerRunning, blockedBy }`. `blockedBy` is `disabled` (`memory.pipelineV2.enabled` is `false`), `paused`, `frozen`, `no_provider` (the scheduler reported `inference_unavailable`), or `null`. |
 | `providerResolution` | Provider resolution per workload. `providerResolution.extraction` is the extraction workload state. |
 | `logging` | `{ logDir, logFile }`. |
