@@ -949,11 +949,20 @@ never runs an unbounded scan for this field.
 Each pass has `agentId`, `id`, `mode`, `status`, `startedAt`, `completedAt`,
 token counters (`tokensConsumed`, `tokensInput`, `tokensOutput`,
 `tokensCacheRead`, `tokensCacheWrite`, `tokensPeakContext`, `tokensCost`),
-mutation counters (`mutationsApplied`, `mutationsSkipped`,
-`mutationsFailed`), `summary`, `error`, `policyHash`, and `policySource`
-(`default` or `custom`). `tokensConsumed` is the total the inference target
-reported for the pass, or `null` when it reported none. `policyHash` and
-`policySource` are `null` for passes recorded before policies were tracked.
+`inferenceTargets`, mutation counters (`mutationsApplied`,
+`mutationsSkipped`, `mutationsFailed`), `summary`, `error`, `policyHash`, and
+`policySource` (`default` or `custom`). Token counters sum every inference
+attempt of the pass, including attempts that failed and passes that failed,
+or are `null` when no attempt reported usage. `tokensCost` is the money the
+pass was billed: provider-reported cost for `api` and `gateway` accounts,
+`0` for `subscription_session` accounts and local targets, and `null` when a
+metered attempt reported no cost. `inferenceTargets` lists each attempt in
+order with `targetRef`, `account`, `kind` (the account kind that paid for it),
+`ok`, `tokens`, and its billed `cost`; it is `null` for passes recorded before
+version 202 and for passes that ended before calling a model. Older passes
+keep the cost they were recorded with, which for subscription accounts was a
+list-price estimate. `policyHash` and `policySource` are `null` for passes
+recorded before policies were tracked.
 
 `config.policies` holds the policy text each pass type uses, and
 `config.defaultPolicies` the built-in text. `config.policyProblems` maps each
