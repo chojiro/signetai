@@ -171,6 +171,13 @@ request time. An account whose `providerFamily` is an OAuth provider also uses O
 `anthropic`, `openrouter`, remote `openai-compatible`, and OAuth-backed targets need a credential.
 Without one the target is blocked with `missing credential`.
 
+A ChatGPT account signed in through `openai-codex` does not offer every model in the bundled
+`openai-codex` catalog. Signet reads the account's own model list from ChatGPT (cached for 15
+minutes) and blocks a target whose model the account does not list, with the reason shown in
+`signet route doctor`. When the list cannot be read, the target stays usable and doctor warns that
+the model is unverified. A target whose provider rejects its model at request time is blocked for
+15 minutes the same way.
+
 ### inference.targets
 
 | Field | Required | Default | Meaning |
@@ -489,7 +496,7 @@ though the error message says a restart re-runs it ([#2376](https://github.com/S
 |---------|------|
 | `signet route list` | Shows policies, task classes, workload bindings, targets, and runtime health. `--json` for raw output. |
 | `signet route status` | Same output as `list`. |
-| `signet route doctor` | Lists unavailable route refs with the reason, ACPX targets with agent-managed model selection, and a warning when routing relies on the synthesized `default` policy. Exits 1 in text mode when a route ref is unavailable. With `--json` it reports the same issues but exits 0 ([#2384](https://github.com/Signet-AI/signetai/issues/2384)). |
+| `signet route doctor` | Lists unavailable route refs with the reason, including a model the signed-in ChatGPT account does not offer. Warns about ACPX targets with agent-managed model selection, models that could not be checked against the signed-in account, targets whose last request in the past hour failed, and routing that relies on the synthesized `default` policy. Exits 1 in text mode when a route ref is unavailable. With `--json` it reports the same issues but exits 0 ([#2384](https://github.com/Signet-AI/signetai/issues/2384)). |
 | `signet route explain <prompt>` | Dry-runs a decision and shows each candidate's reasons and blocks. Options: `--agent`, `--task-class`, `--operation` (default `interactive`), `--privacy`, `--policy`, `--target`, `--refresh`, `--debug`, `--json`. |
 | `signet route test <prompt>` | Runs a real routed prompt. Same options as `explain`, plus `--max-tokens` and `--timeout <ms>` (up to 600000). |
 | `signet route pin <targetRef>` | Writes `inference.agents.<agent>.pinnedTargets.<taskClass>`. `--agent` and `--task-class` default to `default`. |

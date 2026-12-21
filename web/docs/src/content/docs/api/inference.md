@@ -97,6 +97,8 @@ Configured routing and current target state. Requires `diagnostics`.
 | `targets` | Per target: `kind`, `executor`, optional `account`, `privacy`, and `acpx`, plus `models`. |
 | `configIssues` | Broken cross-references: `{ severity, field, ref, message }`. |
 | `runtimeSnapshot` | `{ targets: { [targetRef]: { available, health, circuitOpen, accountState, ... } } }`. |
+| `modelAccess` | Per target ref on a signed-in `openai-codex` account: `{ state, model, reason? }`. `verified` means the account lists the model; `unsupported` means it does not, and the target is unavailable with that reason; `unverified` means the account's model list could not be read, so the target stays usable. |
+| `recentFailures` | Per target ref: `{ at, error }` for its last failed request in the past hour, cleared when the target next succeeds. A failed target hands the request to the policy's next target. |
 | `concurrency` | `{ active, limits }` for each kind and the total. |
 
 `configIssues` entries with `severity: "warning"` mean the config loads but a
@@ -129,7 +131,8 @@ Provider and model registry. Requires `diagnostics`.
 | Field | Description |
 |---|---|
 | `providers` | Provider ids. |
-| `models` | Per provider: `[{ id, name, contextWindow, input, reasoning }]`. |
+| `models` | Per provider: `[{ id, name, contextWindow, input, reasoning }]`. For `openai-codex` with a signed-in ChatGPT account whose model list was read, only the models that account offers. |
+| `modelAccess` | Per provider that checks the signed-in account's models: `{ state: "verified" }`, or `{ state: "unverified", reason }` when the list could not be read and `models` is the unfiltered catalog. |
 | `modelErrors` | Per provider: why its model list could not be read. A failed provider is listed here, not as an empty list. |
 | `recommendedModels` | Per provider: Signet's default model, only when that provider's catalog has it. A provider without an entry needs an explicit model choice. |
 | `oauthProviders` | Same items as `GET /api/inference/oauth/providers`. |
@@ -168,6 +171,11 @@ the session id. Each event is JSON with a `type`:
 | `done` | none | Stream ends. |
 
 A login session expires after 10 minutes.
+
+Logins that identify the installation, such as Sign in with ChatGPT on the
+`openai` provider, receive a device id that the daemon creates once per
+workspace and keeps in the workspace's runtime directory as
+`oauth-device-id`. Every later login from that workspace sends the same id.
 
 **Errors:** `404` for an unknown or invalid provider id. `429` when 8 logins
 are already active.
