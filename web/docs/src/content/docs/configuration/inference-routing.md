@@ -180,7 +180,7 @@ could not be read. The list alone never blocks a target: ChatGPT can accept a mo
 When the provider rejects a target's model at request time, Signet blocks that target for 15 minutes
 and doctor reports it as broken with the provider's message. Refreshing status does not lift the
 block. It ends when the time runs out or when that target's configuration or its account's credential
-changes.
+changes, including a replaced API key that a refreshed status or a routing decision has read.
 
 ### inference.targets
 

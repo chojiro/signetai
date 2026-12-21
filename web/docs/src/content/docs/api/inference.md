@@ -176,9 +176,11 @@ Logins that identify the installation, such as Sign in with ChatGPT on the
 `openai` provider, receive a device id that the daemon creates once per
 workspace and keeps in the workspace's runtime directory as
 `oauth-device-id`. Every later login from that workspace sends the same id.
-The file must be a regular file with mode `0600`, owned by the daemon's user,
-in a runtime directory without symlinks. Otherwise the login fails with an
-error naming the file; the daemon does not replace it.
+The file must be a regular file with mode `0600`, owned by the daemon's user.
+The daemon resolves the workspace path first, so a workspace selected through a
+symlink works, but symlinks inside the workspace's runtime directory are
+refused. A file that breaks these rules makes the login fail with an error
+naming the file; the daemon does not replace it.
 
 **Errors:** `404` for an unknown or invalid provider id. `429` when 8 logins
 are already active.
