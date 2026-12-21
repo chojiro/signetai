@@ -317,6 +317,9 @@ export {
 	clearConfiguredWorkspacePath,
 	preflightWorkspace,
 	resolveWorkspacePath,
+	AGENT_CONFIG_FILE,
+	CURRENT_CONFIG_VERSION,
+	resolveAgentConfigFile,
 } from "./workspace";
 export {
 	search,
@@ -697,8 +700,6 @@ export type {
 	RouteDecision,
 } from "./routing";
 export {
-	PIPELINE_CONFIG_FILES,
-	findPipelineConfigFile,
 	readPipelineConfigData,
 	readPipelinePauseState,
 	setPipelinePaused,

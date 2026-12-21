@@ -7,7 +7,7 @@ import { resolveKnowledgeReadScope } from "./read-scope";
 import { listDreamingAttention } from "../../dreaming/operations/capabilities";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { parseSimpleYaml } from "@signet/core";
+import { parseSimpleYaml, resolveAgentConfigFile } from "@signet/core";
 import { changePipelinePause } from "../../workers/pipeline-control";
 import { IdentityError } from "../../auth/organization-store";
 import type { Context, Hono } from "hono";
@@ -452,15 +452,10 @@ export function registerPipelineRoutes(app: Hono): void {
 
 		let agentCreatedAt: string | null = null;
 		try {
-			for (const p of [join(AGENTS_DIR, "agent.yaml"), join(AGENTS_DIR, "AGENT.yaml")]) {
-				if (existsSync(p)) {
-					const yaml = parseSimpleYaml(readFileSync(p, "utf-8"));
-					const agent = yaml.agent as Record<string, unknown> | undefined;
-					if (agent?.created) {
-						agentCreatedAt = String(agent.created);
-					}
-					break;
-				}
+			const path = resolveAgentConfigFile(AGENTS_DIR);
+			if (path !== null) {
+				const agent = parseSimpleYaml(readFileSync(path, "utf-8")).agent as Record<string, unknown> | undefined;
+				if (agent?.created) agentCreatedAt = String(agent.created);
 			}
 		} catch {}
 
