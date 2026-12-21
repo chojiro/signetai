@@ -117,7 +117,7 @@ Dreaming keeps its state in tables, not logs:
 
 - `dreaming_state`: per-agent and per-compartment cursor, failure count, and last pass;
 - `dreaming_passes`: mode, status, usage and billed cost (including failed passes), the inference targets that served each pass, mutation counts, summaries, errors, and the evidence window and runbook each pass used;
-- `dreaming_attention`: bounded hygiene, review, evidence-retry, and surprisal work;
+- `dreaming_attention`: bounded hygiene, review, evidence-retry, and surprisal work; `write_id` holds the id of the last Dreaming write that flagged or declined it, so a write whose reply was lost can be reconciled;
 - `dreaming_tool_calls`: the ordered tool-call trace of each pass;
 - `dreaming_evidence_exclusions` and `dreaming_evidence_reviews`: evidence a pass rejected or deferred, and reviewed outcomes for immutable source revisions;
 - `ontology_proposals` and the provenance tables: structured mutation proposals and whether they were applied;
