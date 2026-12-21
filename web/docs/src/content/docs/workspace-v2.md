@@ -88,7 +88,7 @@ With default paths, the moves are:
 | Top-level `memory/*--summary.md`, `*--transcript.md`, `*--compaction.md`, `*--manifest.md` | `transcripts/` |
 | `memory/cache/` | `cache/` |
 | `memory/imports/` | `data/imports/` |
-| Recognized database backups, transcript backfill markers, `backups/`, and retired templates in `memory/` | `data/legacy-memory/` |
+| Recognized database backups, transcript backfill and repair markers, `backups/`, and retired templates in `memory/` | `data/legacy-memory/` |
 | `.daemon/` | `runtime/` |
 
 Unrecognized files in `memory/` stay there. Empty legacy directories are
