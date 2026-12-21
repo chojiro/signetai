@@ -221,6 +221,8 @@ The purge refuses when:
 | `protected_agent` | The agent is the organization agent. |
 | `purge_limit` | The agent has more than 1,000 rows of data. |
 
+When transcript bytes without an owner were kept, the completed job reports them in `progress_json` as `retainedUnattributed: { "units", "bytes" }`. They cannot be attributed to the agent, so the purge keeps them. A user purge reports the same field in its job progress.
+
 If the purge cannot finish, the job reports `failed` or `incomplete` instead of success. Inspect it with `signet org jobs <job-id>`, fix the cause, and run the purge again.
 
 ## Look up people for compliance
