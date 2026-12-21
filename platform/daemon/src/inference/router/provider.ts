@@ -12,6 +12,7 @@ import {
 	type LlmUsage,
 	type PipelineProviderChoice,
 	type ProviderRateLimitConfig,
+	attempt,
 	resolveAcpxModelSelection,
 	resolveDefaultBasePath,
 	resolveLaunchdExecutable,
@@ -1254,12 +1255,44 @@ interface AcpxAttemptDiagnostics {
 
 class AcpxEmptyResponseError extends Error {
 	readonly diagnostics: AcpxAttemptDiagnostics;
+	readonly usage: LlmUsage | null;
 
-	constructor(agent: string, diagnostics: AcpxAttemptDiagnostics) {
+	constructor(agent: string, diagnostics: AcpxAttemptDiagnostics, usage: LlmUsage | null) {
 		super(`${agent} via ACPX returned empty response`);
 		this.name = "AcpxEmptyResponseError";
 		this.diagnostics = diagnostics;
+		this.usage = usage;
 	}
+}
+
+export class InferenceRunError extends Error {
+	readonly usage: LlmUsage | null;
+
+	constructor(message: string, usage: LlmUsage | null) {
+		super(message);
+		this.name = "InferenceRunError";
+		this.usage = usage;
+	}
+}
+
+function addUsageCount(left: number | null, right: number | null): number | null {
+	if (left === null) return right;
+	return right === null ? left : left + right;
+}
+
+function addUsage(left: LlmUsage | null, right: LlmUsage | null): LlmUsage | null {
+	if (left === null) return right;
+	if (right === null) return left;
+	return {
+		...right,
+		inputTokens: addUsageCount(left.inputTokens, right.inputTokens),
+		outputTokens: addUsageCount(left.outputTokens, right.outputTokens),
+		cacheReadTokens: addUsageCount(left.cacheReadTokens, right.cacheReadTokens),
+		cacheCreationTokens: addUsageCount(left.cacheCreationTokens, right.cacheCreationTokens),
+		totalTokens: addUsageCount(left.totalTokens, right.totalTokens),
+		totalCost: addUsageCount(left.totalCost, right.totalCost),
+		totalDurationMs: addUsageCount(left.totalDurationMs, right.totalDurationMs),
+	};
 }
 
 function nestedAcpxRecord(event: AcpxJsonEvent, key: "result" | "params"): AcpxJsonEvent | undefined {
@@ -1501,12 +1534,23 @@ function acpxQuietUsage(stderr: string): LlmUsage | null {
 	});
 }
 
+function partialAcpxUsage(format: AcpxOutputFormat, stdout: string, stderr: string): LlmUsage | null {
+	if (format !== "json") return acpxQuietUsage(stderr);
+	let usage: LlmUsage | null = null;
+	for (const line of stdout.split(/\r?\n/)) {
+		const parsed: unknown = attempt(() => JSON.parse(line));
+		if (isJsonRecord(parsed)) usage = acpxJsonUsage(parsed) ?? usage;
+	}
+	return usage;
+}
+
 function formatEmptyResponseError(
 	agent: string,
 	diagnostics: AcpxAttemptDiagnostics,
 	retryCount: number,
 	totalDurationMs: number,
-): Error {
+	usage: LlmUsage | null,
+): InferenceRunError {
 	const fields = [
 		`exitCode=${diagnostics.exitCode}`,
 		`stdoutBytes=${diagnostics.stdoutBytes}`,
@@ -1518,7 +1562,7 @@ function formatEmptyResponseError(
 		`retryCount=${retryCount}`,
 		`durationMs=${Math.round(totalDurationMs)}`,
 	];
-	return new Error(`${agent} via ACPX returned empty response (${fields.join(", ")})`);
+	return new InferenceRunError(`${agent} via ACPX returned empty response (${fields.join(", ")})`, usage);
 }
 
 function runAcpxAttempt(
@@ -1560,7 +1604,10 @@ function runAcpxAttempt(
 			if (settled || terminationError) return;
 			terminationError = error;
 			terminateChildProcessTreeWithEscalation(child);
-			void finish(() => reject(error), "termination");
+			void finish(
+				() => reject(new InferenceRunError(error.message, partialAcpxUsage(outputFormat, stdout, stderr))),
+				"termination",
+			);
 		};
 		const onAbort = (): void => terminate(new Error(`${config.agent} via ACPX aborted`));
 		if (signal?.aborted) onAbort();
@@ -1592,8 +1639,9 @@ function runAcpxAttempt(
 					}
 					if (code !== 0) {
 						reject(
-							new Error(
+							new InferenceRunError(
 								`${config.agent} via ACPX exited ${code}: ${acpxFailureDetail(code, outputFormat, stdout, stderr)}`,
+								partialAcpxUsage(outputFormat, stdout, stderr),
 							),
 						);
 						return;
@@ -1617,17 +1665,21 @@ function runAcpxAttempt(
 							return;
 						}
 						reject(
-							new AcpxEmptyResponseError(config.agent, {
-								exitCode: 0,
-								stdoutBytes: Buffer.byteLength(stdout),
-								stderrBytes: Buffer.byteLength(stderr),
-								format: outputFormat,
-								durationMs: performance.now() - startedAt,
-								sideEffects: parsed?.sideEffects ?? false,
-								...(parsed?.sessionId ? { sessionId: parsed.sessionId } : {}),
-								...(parsed?.stopReason ? { stopReason: parsed.stopReason } : {}),
-								...(parsed?.usage || quietUsage(stderr) ? { usage: parsed?.usage ?? quietUsage(stderr) } : {}),
-							}),
+							new AcpxEmptyResponseError(
+								config.agent,
+								{
+									exitCode: 0,
+									stdoutBytes: Buffer.byteLength(stdout),
+									stderrBytes: Buffer.byteLength(stderr),
+									format: outputFormat,
+									durationMs: performance.now() - startedAt,
+									sideEffects: parsed?.sideEffects ?? false,
+									...(parsed?.sessionId ? { sessionId: parsed.sessionId } : {}),
+									...(parsed?.stopReason ? { stopReason: parsed.stopReason } : {}),
+									...(parsed?.usage || quietUsage(stderr) ? { usage: parsed?.usage ?? quietUsage(stderr) } : {}),
+								},
+								parsed ? parsed.tokens : acpxQuietUsage(stderr),
+							),
 						);
 						return;
 					}
@@ -1651,6 +1703,13 @@ export function createAcpxProvider(config: AcpxProviderConfig): LlmProvider {
 			const retries = isSterileAcpxTarget(config) ? resolveEmptyResponseRetries(config) : 0;
 			const startedAt = performance.now();
 			let lastEmpty: AcpxEmptyResponseError | undefined;
+			let spent: LlmUsage | null = null;
+			const withSpent = (error: unknown): unknown => {
+				if (error instanceof InferenceRunError)
+					return new InferenceRunError(error.message, addUsage(spent, error.usage));
+				if (spent === null) return error;
+				return new InferenceRunError(error instanceof Error ? error.message : String(error), spent);
+			};
 			for (let attempt = 0; attempt <= retries; attempt += 1) {
 				const remainingMs = deadline - performance.now();
 				if (remainingMs <= 1) {
@@ -1660,6 +1719,7 @@ export function createAcpxProvider(config: AcpxProviderConfig): LlmProvider {
 							lastEmpty.diagnostics,
 							attempt - 1,
 							performance.now() - startedAt,
+							spent,
 						);
 					}
 					throw new Error(
@@ -1697,18 +1757,25 @@ export function createAcpxProvider(config: AcpxProviderConfig): LlmProvider {
 					);
 					if (cleanup) void cleanup.then(admission.release, admission.release);
 					else admission.release();
-					return result;
+					return { ...result, usage: addUsage(spent, result.usage) };
 				} catch (error) {
 					if (!(error instanceof AcpxEmptyResponseError)) {
 						if (cleanup) void cleanup.then(admission.release, admission.release);
 						else admission.release();
-						throw error;
+						throw withSpent(error);
 					}
 					await cleanup?.catch(() => undefined);
 					admission.release();
 					lastEmpty = error;
+					spent = addUsage(spent, error.usage);
 					if (attempt >= retries) {
-						throw formatEmptyResponseError(config.agent, error.diagnostics, attempt, performance.now() - startedAt);
+						throw formatEmptyResponseError(
+							config.agent,
+							error.diagnostics,
+							attempt,
+							performance.now() - startedAt,
+							spent,
+						);
 					}
 					const delayMs = calculateAcpxRetryDelayMs(attempt);
 					logger.warn("inference", "Retrying sterile ACPX empty response", {
@@ -1719,7 +1786,9 @@ export function createAcpxProvider(config: AcpxProviderConfig): LlmProvider {
 						sessionId: error.diagnostics.sessionId ?? "unknown",
 						stopReason: error.diagnostics.stopReason ?? "unknown",
 					});
-					await waitForAcpxRetry(config.agent, delayMs, deadline, signal);
+					await waitForAcpxRetry(config.agent, delayMs, deadline, signal).catch((waitError: unknown) => {
+						throw withSpent(waitError);
+					});
 				}
 			}
 			throw new Error(`${config.agent} via ACPX retry loop exhausted`);

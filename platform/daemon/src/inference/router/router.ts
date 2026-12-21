@@ -60,6 +60,7 @@ import {
 	type StreamCapableLlmProvider,
 	acquireLlmConcurrencyPermit,
 	generateWithTracking,
+	InferenceRunError,
 	SemaphoreTimeoutError,
 } from "./provider";
 import { getSecret } from "../../secrets/secrets";
@@ -1444,14 +1445,15 @@ export class InferenceRouter {
 						error: message.slice(0, 200),
 					});
 					this.observeExecutionFailure(loaded.value, targetRef, message, error);
+					const usage = error instanceof InferenceRunError ? error.usage : sessionUsage;
 					attempts.push({
 						targetRef,
 						...serving,
 						ok: false,
 						durationMs: Date.now() - startedAt,
 						error: message,
-						usage: sessionUsage,
-						billedCost: billedCost(serving.kind, sessionUsage),
+						usage,
+						billedCost: billedCost(serving.kind, usage),
 					});
 					if (error instanceof PiAgentSessionTimeoutError || error instanceof PiProviderDeadlineError) break;
 				} finally {
