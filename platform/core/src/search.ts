@@ -1,3 +1,4 @@
+import { rollbackActiveTransaction } from "./attempt";
 import { createRequire } from "node:module";
 import { DEFAULT_HYBRID_ALPHA } from "./constants";
 import {
@@ -149,7 +150,7 @@ function withReadTransaction(db: SQLiteDatabase, read: () => void): void {
 		read();
 		db.exec("COMMIT");
 	} catch (error) {
-		db.exec("ROLLBACK");
+		rollbackActiveTransaction({ exec: (sql) => db.exec?.(sql) });
 		throw error;
 	}
 }
