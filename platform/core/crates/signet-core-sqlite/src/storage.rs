@@ -1,5 +1,5 @@
 use rusqlite::types::{ToSqlOutput, ValueRef};
-use rusqlite::{OpenFlags, Statement, ToSql};
+use rusqlite::{OpenFlags, Statement, ToSql, ffi};
 use signet_core::storage::RowVisitor;
 use signet_core::{Changes, Connection, Error, Params, Result, Rows, Value};
 use std::collections::HashMap;
@@ -193,9 +193,28 @@ impl Sqlite {
         let flag = Arc::new(AtomicBool::new(retire));
         let retiring = Arc::clone(&flag);
         let parent = self.parent;
+        let handle = unsafe { self.db.handle() }.expose_provenance();
         self.db
             .commit_hook(Some(move || {
-                parent.is_some_and(orphaned_from) || retiring.load(Ordering::Relaxed)
+                if !parent.is_some_and(orphaned_from) && !retiring.load(Ordering::Relaxed) {
+                    return false;
+                }
+                let db = std::ptr::with_exposed_provenance_mut(handle);
+                unsafe {
+                    if ffi::sqlite3_txn_state(db, c"main".as_ptr()) == ffi::SQLITE_TXN_WRITE {
+                        return true;
+                    }
+                    for index in 2.. {
+                        let schema = ffi::sqlite3_db_name(db, index);
+                        if schema.is_null() {
+                            break;
+                        }
+                        if ffi::sqlite3_txn_state(db, schema) == ffi::SQLITE_TXN_WRITE {
+                            return true;
+                        }
+                    }
+                }
+                false
             }))
             .map_err(sqlite_error)?;
         self.retiring = Some(flag);
@@ -204,6 +223,12 @@ impl Sqlite {
 
     pub(crate) fn retire_writes(&mut self) -> Result<()> {
         self.install_commit_guard(true)
+    }
+
+    pub(crate) fn writes_retired(&self) -> bool {
+        self.retiring
+            .as_ref()
+            .is_some_and(|flag| flag.load(Ordering::Relaxed))
     }
 
     pub(crate) fn with_maintenance_budget<R>(
