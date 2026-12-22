@@ -1370,6 +1370,7 @@ export interface DbAccessorInitializationResult {
 }
 
 interface DbAccessorInitializationOptions {
+	readonly beforeMigrationWrite?: () => void;
 	readonly agentsDir?: string;
 	readonly deadlineAt?: number;
 	readonly connection?: Connection;
@@ -1395,6 +1396,7 @@ export async function initDbAccessorAsync(
 	const migrationBackup = deferMigrations
 		? null
 		: await backupBeforePendingMigrationsAsync(writeConn, path, opts?.deadlineAt, opts?.onMigrationProgress);
+	opts?.beforeMigrationWrite?.();
 	return finishDbAccessorInit(
 		writeConn,
 		opts,
