@@ -76,11 +76,20 @@ bun run test:hermetic platform/daemon/src/recall/search/memory-search.test.ts
 bun run test:hermetic platform/daemon/
 ```
 
+Each test file runs in its own Bun process with its own temporary home. Up to
+four files run at once, and never more than half the CPU threads, because many
+tests assert real deadlines. `--jobs=<n>` changes that number, and `--timeout`
+and `-t` work as they do in `bun test`.
+
 Do not run bare `bun test` from the repository root. It skips that isolation,
 and the untracked `references/` checkout contains third-party test suites.
 
 `bun run test` builds everything and runs every workspace test plus the docs
-search tests. It is slow; CI runs it on every pull request.
+search tests. It is slow; CI runs it on every pull request, split into shards
+that each run part of the test files. `scripts/test-timings.json` records the
+slow files so the shards finish at about the same time. A file missing from it
+still runs. When the shards drift apart, refresh it from a finished PR Baseline
+run with `bun scripts/update-test-timings.ts <run id>`.
 
 A bug fix starts with a test that fails on the old code. On a pull request
 whose title starts with `fix` or that carries the `bug` label, the
