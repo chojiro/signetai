@@ -1678,7 +1678,7 @@
     },
     {
       "path": "http/routes/git-sync.ts",
-      "line": 901,
+      "line": 899,
       "api": "existsSync",
       "source": "if (parent !== absolute && existsSync(parent)) {",
       "category": "hot-path"
@@ -2395,7 +2395,7 @@
     },
     {
       "path": "inference/router/provider.ts",
-      "line": 850,
+      "line": 851,
       "api": "mkdirSync",
       "source": "mkdirSync(isolatedCwd, { recursive: true });",
       "category": "hot-path"
