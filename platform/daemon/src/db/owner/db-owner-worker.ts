@@ -241,10 +241,11 @@ export function runDbOwnerWorker(): void {
 			ownerOrphaned()
 		);
 	}
-	function terminalFailure(
+	function terminalError(
 		jobId: string | null,
 		error: DbOwnerSerializedError,
 		metrics?: { readonly startedAt: number; readonly finishedAt: number },
+		outcome: "failed" | "owner_died" = "failed",
 	): readonly string[] {
 		if (jobId === null) return [];
 		return [
@@ -252,7 +253,7 @@ export function runDbOwnerWorker(): void {
 				JSON.stringify({
 					type: "result",
 					jobId,
-					outcome: "failed",
+					outcome,
 					error,
 					metrics,
 					authorityVersion: `${authorityInstance}:${authorityEpoch}`,
@@ -266,7 +267,7 @@ export function runDbOwnerWorker(): void {
 	): void {
 		retire(
 			ORPHAN_EXIT_CODE,
-			terminalFailure(
+			terminalError(
 				jobId,
 				{ name: "DbOwnerError", code: "OWNER_ORPHANED", message: "DB owner parent exited; commit refused" },
 				metrics,
@@ -279,7 +280,7 @@ export function runDbOwnerWorker(): void {
 		metrics?: { readonly startedAt: number; readonly finishedAt: number },
 	): void {
 		writeDiagnostic(`DB owner rollback failed with a transaction still active; retiring: ${String(error.cleanup)}`);
-		retire(1, terminalFailure(jobId, serializeError(error.original), metrics));
+		retire(1, terminalError(jobId, serializeError(error.original), metrics));
 	}
 
 	function send(event: DbOwnerEvent): void {
@@ -346,7 +347,7 @@ export function runDbOwnerWorker(): void {
 	}
 	if (db === undefined) terminate(1);
 	parentWatch = setInterval(() => {
-		if (process.ppid !== parentPid) exitAsOrphan(activeJobId);
+		if (process.ppid !== parentPid) exitAsOrphan(activeJob?.jobId ?? null);
 	}, 50);
 	parentWatch.unref();
 
@@ -424,7 +425,7 @@ export function runDbOwnerWorker(): void {
 		if (now - lastMaintenanceAt >= MAINTENANCE_STARVATION_MS) return 0;
 		return Math.max(0, FOREGROUND_GRACE_MS - (now - lastForegroundAt));
 	}
-	let activeJobId: string | null = null;
+	let activeJob: JobExecutionContext | null = null;
 	let writeBlocked = false;
 	let draining = false;
 
@@ -1466,10 +1467,14 @@ export function runDbOwnerWorker(): void {
 		}
 	}
 
+	function requireOwnerForExternalWrite(): void {
+		if (exiting) throw new DbOwnerError(RETIRING_ERROR.code, RETIRING_ERROR.message);
+		if (staleEpoch) throw new DbOwnerEpochRetiredError();
+	}
+
 	async function execute(job: DbOwnerJob, context: JobExecutionContext): Promise<unknown> {
-		if (staleEpoch && job.request.kind === "recall")
-			throw new DbOwnerError(RETIRING_ERROR.code, RETIRING_ERROR.message);
-		if (staleEpoch && job.lane !== "read" && job.lane !== "verify") throw new DbOwnerEpochRetiredError();
+		if (staleEpoch && (job.request.kind === "recall" || (job.lane !== "read" && job.lane !== "verify")))
+			throw new DbOwnerEpochRetiredError();
 		if (job.request.kind !== "initialize" && job.lane !== "verify" && coreConnection.epoch === 0) {
 			throw Object.assign(new Error("DB owner must initialize before serving jobs"), {
 				code: "DB_OWNER_NOT_INITIALIZED",
@@ -1747,6 +1752,7 @@ export function runDbOwnerWorker(): void {
 
 		if (job.request.kind === "session_transcript_capture") {
 			const { captureSessionTranscriptOwned } = await import("../../transcripts/store/session-transcripts");
+			requireOwnerForExternalWrite();
 			const root = bindTranscriptWorkspace(job.request.input.input.basePath);
 			const result = await captureSessionTranscriptOwned(db, job.request.input, root);
 			context.committed = true;
@@ -1994,6 +2000,7 @@ export function runDbOwnerWorker(): void {
 		}
 		if (job.request.kind === "vacuum_conversion") {
 			const { convertToIncrementalVacuum } = await import("../maintenance/vacuum");
+			requireOwnerForExternalWrite();
 			const pauseMs = Number.parseInt(process.env.SIGNET_TEST_DB_OWNER_VACUUM_PAUSE_MS ?? "0", 10);
 			const activeFile = process.env.SIGNET_TEST_DB_OWNER_VACUUM_ACTIVE_FILE;
 			const converted = convertToIncrementalVacuum(db as unknown as PragmaDb, {
@@ -2119,10 +2126,10 @@ export function runDbOwnerWorker(): void {
 				return;
 			}
 			if (job.workloadClass === "maintenance") lastMaintenanceAt = Date.now();
-			activeJobId = job.id;
-			send({ type: "started", jobId: job.id, workloadClass: job.workloadClass });
 			const startedAt = Date.now();
 			const context: JobExecutionContext = { jobId: job.id, deadlineAt: job.deadlineAt, committed: false };
+			activeJob = context;
+			send({ type: "started", jobId: job.id, workloadClass: job.workloadClass });
 			try {
 				if (cancelled.delete(job.id) || cancellationRequested(job.id)) {
 					result(job.id, "cancelled");
@@ -2150,17 +2157,21 @@ export function runDbOwnerWorker(): void {
 				} else if (error instanceof DbOwnerCancellationRequested) {
 					result(job.id, "cancelled", undefined, { startedAt, finishedAt: Date.now() });
 				} else {
+					const failure = serializeError(error);
 					send({
 						type: "result",
 						jobId: job.id,
 						outcome: "failed",
-						error: serializeError(error),
+						error:
+							staleEpoch && failure.code === RETIRING_ERROR.code
+								? serializeError(new DbOwnerEpochRetiredError())
+								: failure,
 						metrics: { startedAt, finishedAt: Date.now() },
 					});
 				}
 			} finally {
 				if (job.workloadClass !== "maintenance") lastForegroundAt = Date.now();
-				activeJobId = null;
+				activeJob = null;
 				if (!exiting) {
 					if (job.lane !== "read") scheduleFtsRepair();
 					setImmediate(() => void next());
@@ -2176,7 +2187,19 @@ export function runDbOwnerWorker(): void {
 	}
 
 	function shutdown(): void {
-		retire(0, terminalFailure(activeJobId, RETIRING_ERROR));
+		const frames = activeJob?.committed
+			? terminalError(
+					activeJob.jobId,
+					{
+						name: "DbOwnerError",
+						code: "DB_OWNER_COMMITTED_WITHOUT_RESULT",
+						message: "DB owner shut down after committing changes, before reporting the job result",
+					},
+					undefined,
+					"owner_died",
+				)
+			: terminalError(activeJob?.jobId ?? null, RETIRING_ERROR);
+		retire(0, frames);
 	}
 
 	function handle(command: DbOwnerCommand): void {
@@ -2186,7 +2209,8 @@ export function runDbOwnerWorker(): void {
 		}
 		if (exiting) return;
 		if (command.type === "cancel") {
-			if (!shouldRecordDbOwnerCancellation(command.jobId, activeJobId, foregroundQueue, maintenanceQueue)) return;
+			if (!shouldRecordDbOwnerCancellation(command.jobId, activeJob?.jobId ?? null, foregroundQueue, maintenanceQueue))
+				return;
 			cancelled.add(command.jobId);
 			return;
 		}
@@ -2269,11 +2293,9 @@ export function runDbOwnerWorker(): void {
 		}
 	});
 	process.stdin.on("end", () => {
-		if (process.ppid !== parentPid) exitAsOrphan(activeJobId);
+		if (process.ppid !== parentPid) exitAsOrphan(activeJob?.jobId ?? null);
 		else shutdown();
 	});
-
-	void activeJobId;
 }
 
 const entrypoint = process.argv[1] ?? "";
