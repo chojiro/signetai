@@ -177,12 +177,16 @@ export type ClassificationRequest =
 			readonly cursor?: { table: number; rowid: number; updated: number };
 	  }
 	| { readonly op: "recover"; readonly cursor?: string };
+export function isReadOnlyClassificationOp(op: ClassificationRequest["op"]): boolean {
+	return op === "readable" || op === "visibility" || op === "admit-write";
+}
+
 export async function classificationRequest<Result>(
 	request: ClassificationRequest,
 	suppliedOwner?: DbOwnerClient,
 ): Promise<Result> {
 	const owner = suppliedOwner ?? (await getDbOwnerForAccessor(getDbAccessor()));
-	const readonly = request.op === "readable" || request.op === "visibility" || request.op === "admit-write";
+	const readonly = isReadOnlyClassificationOp(request.op);
 	const importing =
 		request.op === "import-identity" ||
 		request.op === "import-create" ||
