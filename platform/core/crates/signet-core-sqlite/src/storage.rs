@@ -5,24 +5,45 @@ use signet_core::{Changes, Connection, Error, Params, Result, Rows, Value};
 use std::collections::HashMap;
 use std::fs::{File, OpenOptions};
 use std::path::Path;
-use std::sync::OnceLock;
+use std::sync::{
+    Arc, OnceLock,
+    atomic::{AtomicBool, Ordering},
+};
 
 static OWNER_ORPHANED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 const SQLITE_CONSTRAINT_COMMITHOOK: i32 = 531;
 
 pub fn sqlite_error(error: rusqlite::Error) -> Error {
     let code = error.sqlite_error().map_or(1, |error| error.extended_code);
-    if code == SQLITE_CONSTRAINT_COMMITHOOK
-        && OWNER_ORPHANED.load(std::sync::atomic::Ordering::SeqCst)
-    {
-        return Error::OwnerOrphaned;
-    }
     let message = match error {
         rusqlite::Error::SqliteFailure(_, Some(message)) => message,
         rusqlite::Error::SqlInputError { msg, .. } => msg,
         error => error.to_string(),
     };
     Error::Sqlite { code, message }
+}
+
+fn commit_error(
+    error: rusqlite::Error,
+    parent: Option<u32>,
+    retiring: Option<&AtomicBool>,
+) -> Error {
+    let error = sqlite_error(error);
+    if matches!(
+        error,
+        Error::Sqlite {
+            code: SQLITE_CONSTRAINT_COMMITHOOK,
+            ..
+        }
+    ) {
+        if parent.is_some_and(orphaned_from) {
+            return Error::OwnerOrphaned;
+        }
+        if retiring.is_some_and(|flag| flag.load(Ordering::Relaxed)) {
+            return Error::OwnerRetiring;
+        }
+    }
+    error
 }
 
 struct Parameter<'a>(&'a Value);
@@ -144,6 +165,7 @@ pub struct Sqlite {
     next_statement: u64,
     budgets: Vec<std::sync::Arc<MaintenanceScope>>,
     parent: Option<u32>,
+    retiring: Option<Arc<AtomicBool>>,
     pub(crate) db: Box<rusqlite::Connection>,
     _lock: Option<File>,
 }
@@ -152,16 +174,36 @@ unsafe impl Send for Sqlite {}
 
 impl Sqlite {
     pub(crate) fn bind_maintenance_to_parent(&mut self, expected: u32) -> Result<()> {
-        if parent_process().is_none() {
+        if parent_process().is_some() {
+            if orphaned_from(expected) {
+                return Err(Error::OwnerOrphaned);
+            }
+            self.parent = Some(expected);
+        }
+        self.install_commit_guard(false)
+    }
+
+    fn install_commit_guard(&mut self, retire: bool) -> Result<()> {
+        if let Some(flag) = &self.retiring {
+            if retire {
+                flag.store(true, Ordering::Relaxed);
+            }
             return Ok(());
         }
-        if orphaned_from(expected) {
-            return Err(Error::OwnerOrphaned);
-        }
-        self.parent = Some(expected);
+        let flag = Arc::new(AtomicBool::new(retire));
+        let retiring = Arc::clone(&flag);
+        let parent = self.parent;
         self.db
-            .commit_hook(Some(move || orphaned_from(expected)))
-            .map_err(sqlite_error)
+            .commit_hook(Some(move || {
+                parent.is_some_and(orphaned_from) || retiring.load(Ordering::Relaxed)
+            }))
+            .map_err(sqlite_error)?;
+        self.retiring = Some(flag);
+        Ok(())
+    }
+
+    pub(crate) fn retire_writes(&mut self) -> Result<()> {
+        self.install_commit_guard(true)
     }
 
     pub(crate) fn with_maintenance_budget<R>(
@@ -335,6 +377,7 @@ impl Sqlite {
             next_statement: 0,
             budgets: Vec::new(),
             parent: None,
+            retiring: None,
             db: Box::new(db),
             _lock: lock,
         })
@@ -430,7 +473,11 @@ impl Sqlite {
         bind(statement, params)?;
         let before = self.db.total_changes();
         let mut rows = statement.raw_query();
-        while rows.next().map_err(sqlite_error)?.is_some() {}
+        while rows
+            .next()
+            .map_err(|error| commit_error(error, self.parent, self.retiring.as_deref()))?
+            .is_some()
+        {}
         Ok(Changes {
             changes: if self.db.total_changes() == before {
                 0
@@ -453,7 +500,10 @@ impl Sqlite {
             .ok_or_else(|| Error::Invalid("Statement has finalized".into()))?;
         bind(statement, params)?;
         let mut rows = statement.raw_query();
-        while let Some(row) = rows.next().map_err(sqlite_error)? {
+        while let Some(row) = rows
+            .next()
+            .map_err(|error| commit_error(error, self.parent, self.retiring.as_deref()))?
+        {
             if !visit(RowView { row })? {
                 break;
             }
@@ -506,7 +556,9 @@ impl Sqlite {
 
 impl Connection for Sqlite {
     fn execute_batch(&mut self, sql: &str) -> Result<()> {
-        self.db.execute_batch(sql).map_err(sqlite_error)
+        self.db
+            .execute_batch(sql)
+            .map_err(|error| commit_error(error, self.parent, self.retiring.as_deref()))
     }
 
     fn execute(&mut self, sql: &str, params: Params<'_>) -> Result<Changes> {
@@ -514,7 +566,11 @@ impl Connection for Sqlite {
         bind(&mut statement, params)?;
         let before = self.db.total_changes();
         let mut rows = statement.raw_query();
-        while rows.next().map_err(sqlite_error)?.is_some() {}
+        while rows
+            .next()
+            .map_err(|error| commit_error(error, self.parent, self.retiring.as_deref()))?
+            .is_some()
+        {}
         Ok(Changes {
             changes: if self.db.total_changes() == before {
                 0
@@ -561,7 +617,10 @@ impl Connection for Sqlite {
             .map(str::to_owned)
             .collect();
         let mut rows = statement.raw_query();
-        while let Some(row) = rows.next().map_err(sqlite_error)? {
+        while let Some(row) = rows
+            .next()
+            .map_err(|error| commit_error(error, self.parent, self.retiring.as_deref()))?
+        {
             let mut row_bytes = 0_u64;
             let values = (0..columns.len())
                 .map(|i| {
