@@ -1605,8 +1605,7 @@ function startFileWatcher() {
 
 	const handleFileChange = (path: string) => {
 		logger.info("watcher", "File changed", { path });
-		const base = basename(path);
-		const isRuntimeConfig = base === AGENT_CONFIG_FILE;
+		const isRuntimeConfig = resolve(path) === resolve(AGENTS_DIR, AGENT_CONFIG_FILE);
 		if (isRuntimeConfig && !reloadRuntimeConfig(AGENTS_DIR)?.valid) return;
 		scheduleAutoCommit(path);
 
