@@ -805,7 +805,11 @@ maintenance merges exact duplicates only. Each run takes up to 100 embedded
 memories as starting points, newest first, and stops after about 10 seconds.
 When more remain, `message` says the search stopped early,
 `details.semanticStoppedEarly` is `true`, and `details.cursor` holds a value to
-send as `cursor` in the next request. A dry run behaves the same way. A memory
+send as `cursor` in the next request. A dry run behaves the same way. A starting
+memory whose comparison times out is passed over: the outcome is `partial`,
+`details.semanticSkipped` counts such memories, and `message` names them. The
+cursor moves past them, so a later run without a cursor is needed to try them
+again. A memory
 rewritten while the run is in progress is left alone. If the database owner is
 unavailable, the request reports `unavailable` and changes nothing.
 
