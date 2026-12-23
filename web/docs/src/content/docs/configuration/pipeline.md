@@ -210,7 +210,7 @@ These keys are no longer read. When one is present, the daemon logs one warning 
 - `autonomous.allowUpdateDelete`
 - `procedural.minImportance`
 - `feedback.ftsWeightDelta`, `feedback.decayIntervalSessions`
-- `guardrails.contextBudgetChars`
+- `guardrails.contextBudgetChars` ([a startup migration](/configuration/#startup-migrations) moves it to `hooks.userPromptSubmit.maxInjectChars` where it was in use)
 - `significance.*`
 - `modelRegistry.*`
 - `reflections.timeWindowHours`, `reflections.maxMemories`, `reflections.maxSummaries`

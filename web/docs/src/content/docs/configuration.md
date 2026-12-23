@@ -11,7 +11,7 @@ Every reader uses `agent.yaml` in the workspace root. If the workspace instead h
 
 ## Startup migrations
 
-Each time the daemon starts, it upgrades `agent.yaml` in place before loading it. The migrations run as one pass over the parsed YAML document, so they change only the exact keys listed below and keep comments and formatting. Only the steps newer than the file's top-level `configVersion` run. The pass then writes a single `configVersion` line with the current version, `9`, replacing any earlier one, and saves the original file as `agent.yaml.v<old version>.bak`. It never overwrites a backup: if that name holds a different file, it uses `agent.yaml.v<old version>.1.bak`, and so on. The file keeps its permissions and line endings. A file that is already at version `9` is not touched. `signet setup` writes `configVersion: 9`. If the file cannot be parsed, or repeats any key other than `configVersion`, the migration leaves it untouched and logs the error, and the loader then refuses the file with the same problem. Repeated `configVersion` lines are the only duplicate the migration repairs.
+Each time the daemon starts, it upgrades `agent.yaml` in place before loading it. The migrations run as one pass over the parsed YAML document, so they change only the exact keys listed below and keep comments and formatting. Only the steps newer than the file's top-level `configVersion` run. The pass then writes a single `configVersion` line with the current version, `10`, replacing any earlier one, and saves the original file as `agent.yaml.v<old version>.bak`. It never overwrites a backup: if that name holds a different file, it uses `agent.yaml.v<old version>.1.bak`, and so on. The file keeps its permissions and line endings. A file that is already at version `10` is not touched. `signet setup` writes `configVersion: 10`. If the file cannot be parsed, or repeats any key other than `configVersion`, the migration leaves it untouched and logs the error, and the loader then refuses the file with the same problem. Repeated `configVersion` lines are the only duplicate the migration repairs.
 
 The migrations:
 
@@ -20,6 +20,7 @@ The migrations:
 - move legacy provider and model settings into `inference` targets and workloads
 - remove retired synthesis, extraction-routing, and write-gate keys
 - move `embedding.baseUrl` to `embedding.base_url`
+- for files below version 10 with a `hooks` block that has no `userPromptSubmit.maxInjectChars`, move `memory.pipelineV2.guardrails.contextBudgetChars` there. Without a `hooks` block that key never had an effect.
 
 ## Validation
 
