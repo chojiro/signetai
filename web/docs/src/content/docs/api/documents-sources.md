@@ -715,6 +715,7 @@ for the same file with different content fails that file.
 ```json
 {
   "imported": 1,
+  "duplicates": 0,
   "failed": 0,
   "files": [
     {
@@ -728,6 +729,9 @@ for the same file with different content fails that file.
   ]
 }
 ```
+
+`imported`, `duplicates`, and `failed` add up to the number of `files`. Entries
+follow the request: uploaded `files` in order, then `paths` in order.
 
 | `status` | Fields |
 |----------|--------|
