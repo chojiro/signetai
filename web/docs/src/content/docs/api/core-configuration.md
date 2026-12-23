@@ -462,10 +462,9 @@ Writes one workspace file. Requires `admin`.
 
 **Response**: `{ "success": true }`
 
-Saving `agent.yaml` replaces the file atomically and applies it before the
-response: the next request uses the new configuration, inference routing, auth
-settings, and telemetry setting. If the daemon saved the file but could not
-apply part of it, the response also has `warnings`, a list of messages.
+Saving `agent.yaml` replaces the file atomically. The next request uses the new
+configuration, including inference routing. A changed auth setting or telemetry
+switch follows within moments, when the daemon notices the new file.
 
 Saving `agent.yaml` or `config.yaml` first validates all of `content` as a
 Signet configuration, including the inference section. An invalid configuration

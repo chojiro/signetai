@@ -36,7 +36,7 @@ At startup, an invalid file stops the daemon with the error. An invalid `inferen
 
 ## When changes apply
 
-The daemon watches `agent.yaml`, and applies a save made through the dashboard or `POST /api/config` before it answers. When the file changes and passes validation, it:
+The daemon watches `agent.yaml`. After a save through the dashboard or `POST /api/config`, requests use the new settings at once, and `auth` and telemetry follow within moments. When the file changes and passes validation, it:
 
 - replaces the configuration snapshot that request-time reads use
 - reloads `auth`
