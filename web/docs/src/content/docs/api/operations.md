@@ -481,7 +481,11 @@ return only `error`.
 **Agent scope.** Entity and memory repairs act on one agent, resolved like the
 other agent-scoped routes, except backfill-hints and rebuild-indexes, which
 cover every agent. Pruning, deduplicate, and dead-memories/forget never remove
-pinned rows. deduplicate, prune-chunk-groups, and prune-singleton-entities
+pinned rows. A token or API key restricted to a project cannot use
+deduplicate, dedup-stats, or the dead-memories routes, which cover all of an
+agent's projects; one restricted to an agent can use them only for that agent.
+Neither can use `"scope": "all"`. Those requests return `403`.
+deduplicate, prune-chunk-groups, and prune-singleton-entities
 also accept `"scope": "all"` (without `agentId`; `400` with it) to run once per
 agent. With more than one agent, the result sums `affected`, joins the
 messages, sets `details.agents` to the number of agents, and uses the first
