@@ -406,6 +406,9 @@ Signet recognizes its own runs only by the `acpx-background` directory. A target
 `hooks: inherit` or `hooks: enabled`, runs outside it, so Signet can capture those runs as your
 sessions.
 
+A `.acpxrc.json` in your workspace does not apply to runs in that directory. Set `permissions` on the
+target instead.
+
 An ACPX target is available only when its launcher (`npx` or `bin`) is on the daemon's `PATH`.
 
 ### Sterile ACPX target

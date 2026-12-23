@@ -896,7 +896,7 @@ the cursor it was given, so resuming re-inspects the unapplied candidates.
 ### POST /api/repair/background-sessions
 
 Purge one agent's captured sessions that came from Signet's own background
-agent runs. A session matches only when it ran in the exact `acpx-background`
+agent runs. A session matches only when it is stored with the exact `acpx-background`
 directory of this workspace. It uses the same purge as a hard transcript delete.
 Everything else is kept.
 
