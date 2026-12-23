@@ -151,8 +151,6 @@ When Signet looks for changes depends on the source:
 - **GitHub, web, and other Discord sources** sync when you add them, change their settings, or re-index them. They have no schedule.
 - **Discord gateway tail** receives events while its index job runs, and reconnects when the daemon starts. The job ends if Discord closes the connection with an error that can't be retried; fix the cause, then re-index the source to start it again.
 
-Settings saved while the daemon is down are indexed the next time it starts.
-
 Re-index a source from its row on the dashboard or with [`POST /api/sources/:sourceId/reindex`](/api/documents-sources/#post-apisourcessourceidreindex). To change its settings, use [`PATCH /api/sources/:sourceId`](/api/documents-sources/#patch-apisourcessourceid). A request made while an index job with the same settings is queued or running returns that job and does not start another. New settings replace the running job.
 
 What a sync does:
@@ -160,14 +158,16 @@ What a sync does:
 - Unchanged files are not reprocessed.
 - When a file changes, claims that cite it stay. An active claim written by Dreaming is flagged for review if the file no longer contains the text it quotes.
 - When a sync confirms that an item is gone, such as a deleted or renamed vault note, a GitHub item, a Notion page, a Discord message, or a harness memory file, Signet deletes its text, search entry, and chunks and keeps an empty tombstone row for provenance. A renamed note is indexed under its new path.
-- Only a complete sync removes items. If a vault is unmounted or empty, a folder or note can't be read, or a scan was interrupted, everything stays until a later complete scan.
+- Signet removes a vault note only when the file is gone or your settings exclude it, and only after a scan that read the whole vault. If the vault folder has no notes in it, a folder or note can't be read, or a scan stops partway, every note stays and the source shows as paused with the reason. An emptied note keeps its last indexed text until you delete the file or remove the source.
+- A note that disappears and comes back, for example on a drive that was unplugged, is indexed again by the next scan.
+- When one vault contains another, a note stays indexed as long as either source covers it.
 
 ## Health
 
 `GET /api/sources/:sourceId/health` returns detailed diagnostics: artifact and chunk counts, the latest artifact and checkpoint times, failures, partial and stale checkpoints, tombstones, and orphan chunks. Import sources also report how many imported conversations they own. The source row on the dashboard shows the counts, the last index time, and one summary of the most important problem. The status is one of:
 
 - `healthy`: content was found and nothing below applies.
-- `degraded`: there are recorded fetch failures, partial or stale checkpoints, orphan chunks, or removed items whose text is still stored. Empty tombstones are normal. Re-indexing clears leftover text.
+- `degraded`: there are recorded fetch failures, partial or stale checkpoints, orphan chunks, or removed items whose text is still stored. Empty tombstones are normal. The first sync after the daemon starts clears leftover text.
 - `unhealthy`: the operating system denied access to the folder.
 - `empty`: every count was read and found nothing.
 - `unknown`: a check failed, or a count could not be read and no other count found content. `error` says what failed, and some values can be missing or placeholders.
@@ -188,7 +188,7 @@ The daemon answers with a `removal` field:
 
 - `removed` (`200`): removal finished.
 - `cleanup_pending` (`200`, also `cleanupPending: true`): the settings are gone, but a scan did not stop in time or a cleanup marker remains. The daemon finishes cleanup in the background or at its next start.
-- `pending` (`202`, also `pending: true`): a cleanup step failed. The source is hidden and stays marked for deletion. Run `remove` again or restart the daemon to retry.
+- `pending` (`202`, also `pending: true`): a cleanup step failed. The source is hidden and stays marked for deletion. Run `remove` again or restart the daemon to retry. Until then, adding, changing, or re-indexing the source answers `409`.
 
 A `409` means another change to the source, such as an update, a snapshot import, or a removal, is in progress. Try again later.
 

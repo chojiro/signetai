@@ -199,7 +199,10 @@ import path fails only that file.
 Source changes to the same source ID are serialized. A conflicting request,
 including one made while that source is being deleted, returns `409` with
 `Source operation is in progress; retry after it completes` or
-`Source deletion is in progress; retry after it completes`.
+`Source deletion is in progress; retry after it completes`. After a removal
+that answered `pending`, other changes to the source return `409` with
+`This source is still being removed; retry the removal` until `DELETE`
+succeeds.
 
 ### Add-source response
 
@@ -279,7 +282,7 @@ Sources being deleted are omitted. In organization mode, `indexJob` is always
 | `lastRunAt` | When the source was last synced or scanned. A scheduled run that changes nothing updates this field and leaves the rest of the job as it was. |
 | `scanned`, `total`, `indexed`, `currentPath` | Progress. |
 | `statusMessage` | For example `embeddings pending - provider down` while embeddings wait for the provider. |
-| `partial`, `pauseReason`, `resumeFrontier` | Set on a `paused` job: a partial scan stopped because the embedding provider is unavailable (`pauseReason: "provider_unavailable"`). `resumeFrontier` is the file path the next scan resumes from, or `null`. A paused scan does not update `lastIndexedAt`. |
+| `partial`, `pauseReason`, `resumeFrontier` | Set on a `paused` job, which did not cover the whole source. `pauseReason` is `provider_unavailable` when the embedding provider is unavailable, or a sentence for a vault scan that reached its file limit, could not read some items, or found no notes. `resumeFrontier` is the file path the next scan resumes from, or `null`. A paused scan does not update `lastIndexedAt`. |
 | `error` | Set on an `error` job. |
 
 ### GET /api/sources/:sourceId/health
