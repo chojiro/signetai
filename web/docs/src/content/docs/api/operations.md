@@ -801,17 +801,19 @@ memories with a manual override are excluded.
 | `semanticThreshold` | number | `memory.pipelineV2.repair.dedupSemanticThreshold` (0.92) | 0–1. |
 
 A similarity run happens only when a request sets `semanticEnabled`; scheduled
-maintenance merges exact duplicates only. Each run takes up to 100 embedded
-memories as starting points, newest first, and stops after about 10 seconds.
-When more remain, `message` says the search stopped early,
+maintenance merges exact duplicates only. A request that finds exact duplicates
+merges those and leaves the similarity search to the next request; a dry run
+counts both. Each search takes up to 100 embedded memories as starting points,
+newest first, and stops after about 10 seconds.
+
+While work remains, `message` says the search stopped early,
 `details.semanticStoppedEarly` is `true`, and `details.cursor` holds a value to
-send as `cursor` in the next request. A dry run behaves the same way. A starting
-memory whose comparison times out is passed over: the outcome is `partial`,
-`details.semanticSkipped` counts such memories, and `message` names them. The
-cursor moves past them, so a later run without a cursor is needed to try them
-again. A memory
-rewritten while the run is in progress is left alone. If the database owner is
-unavailable, the request reports `unavailable` and changes nothing.
+send as `cursor` in the next request. If comparing a memory times out, the
+search stops there: the outcome is `partial`, `message` names the memory, and
+the cursor continues after it. Start again without a cursor to retry it.
+
+A memory rewritten while the run is in progress is left alone. If the database
+owner is unavailable, the request reports `unavailable` and changes nothing.
 
 `cursor` needs `semanticEnabled` and a single agent. With `"scope": "all"`,
 `details.cursors` maps each unfinished agent to its cursor; continue each one
