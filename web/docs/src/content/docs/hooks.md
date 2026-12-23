@@ -96,7 +96,7 @@ Lifecycle hooks do not extract memories from transcripts. Dreaming does that wor
 
 ### Turn and final boundaries
 
-Each connector maps its harness's own events to two kinds of boundary. A turn boundary keeps the session open. When the connector targets a remote instance, it also uploads the latest transcript snapshot. On a local connection, a turn boundary records no snapshot (for example, OpenCode's `session.idle`); live turns keep the evidence current instead. A final boundary records the snapshot and closes the session. On a local connection, `clear` is the exception: it resets the session without recording a snapshot (see [Session end](#session-end)). In the table, the CLI session-end event is the event `signet hook session-end` assumes when the harness payload names none.
+Each connector maps its harness's own events to two kinds of boundary. A turn boundary keeps the session open. When the connector targets a remote instance, it also uploads the latest transcript snapshot. On a local connection, a turn boundary records the reply but no snapshot; live turns keep the evidence current instead. A final boundary records the snapshot and closes the session. On a local connection, `clear` is the exception: it resets the session without recording a snapshot (see [Session end](#session-end)). In the table, the CLI session-end event is the event `signet hook session-end` assumes when the harness payload names none.
 
 Explicit Signet final reasons are `clear`, `session_shutdown`, and `stale-session-sweep` for lifecycle-capable connectors; these are not claims of native callbacks.
 
@@ -108,19 +108,43 @@ Explicit Signet final reasons are `clear`, `session_shutdown`, and `stale-sessio
 | Kimi (`kimi`) | `SessionEnd` | None | `SessionEnd` |
 | Hermes Agent (`hermes-agent`) | `on_session_end` | Existing live-turn recording | `on_session_end`, even without a textual reason |
 | OpenCode (`opencode`) | None | `session.idle` | `session.deleted` |
-| OpenClaw (`openclaw`) | None | `agent_end` | Explicit Signet final reasons only |
-| Pi (`pi`) | None | Existing live prompt recording | `session_shutdown`, `session_switch`, `session_fork` |
-| Oh My Pi (`oh-my-pi`) | None | Existing live prompt recording | `session_shutdown`, `session_switch`, `session_fork`, `session_branch` |
+| OpenClaw (`openclaw`) | None | `agent_end` | `session_end`, except when OpenClaw compacts the session |
+| Pi (`pi`) | None | `agent_end` | `session_shutdown`, `session_switch`, `session_fork` |
+| Oh My Pi (`oh-my-pi`) | None | `agent_end` | `session_shutdown`, `session_switch`, `session_fork`, `session_branch` |
 | Forge (`forge`) | None | No lifecycle hook emitter | None |
 | Gemini (`gemini`) | None | No lifecycle hook emitter | None |
 | Unreal (`unreal`) | None | No lifecycle hook emitter | None |
 
 Notes:
 
-- Codex, Muse Code, and OpenClaw have no verified native final event. Their sessions close through the explicit Signet final reasons or the stale-session sweep.
+- Codex and Muse Code have no verified native final event. Their sessions close through the explicit Signet final reasons or the stale-session sweep.
 - The pi extension ends the previous session with `session_switch` or `session_fork` when Pi sends `session_before_switch` or `session_before_fork`, and ends the current session with `session_shutdown` when Pi shuts down. The old session is captured as final before the new one starts.
 - A native final event closes the session on local and remote connections alike. Harness reasons such as Claude Code's `prompt_input_exit` reach the daemon as `session_shutdown`; only `clear` keeps its own meaning. Hermes Agent sends `on_session_end` without a reason, also when it compresses a conversation, and the session reopens if it continues.
 - Oh My Pi captures the previous session file after a switch or branch. `session_branch` is an Oh My Pi event, not a Pi event.
+
+### What each integration delivers
+
+Every integration that has lifecycle hooks follows one contract:
+
+| Connector | Session closes at | Per-turn context | Replies recorded at | Checkpoint before compaction | Compaction summary from |
+| --- | --- | --- | --- | --- | --- |
+| Claude Code (`claude-code`) | `SessionEnd` | `dynamicContext`, `clockContext` | Turn end | `PreCompact` | None |
+| Codex (`codex`) | None | `dynamicContext`, `clockContext` | Turn end | None | None |
+| Muse Code (`muse-code`) | None | `dynamicContext`, `clockContext` | Turn end | None | None |
+| Kimi (`kimi`) | `SessionEnd` | `dynamicContext`, `clockContext` | None | None | None |
+| Hermes Agent (`hermes-agent`) | `on_session_end` | `dynamicContext`, `clockContext` | Turn end | `on_pre_compress` | None |
+| OpenCode (`opencode`) | `session.deleted` | `dynamicContext`, `clockContext` | Turn end | `experimental.session.compacting` | `session.compacted` |
+| OpenClaw (`openclaw`) | `session_end` | `dynamicContext`, `clockContext` | Turn end | `before_compaction` | `after_compaction` |
+| Pi (`pi`) | `session_shutdown` | `dynamicContext`, `clockContext` | Turn end | `session_before_compact` | `session_compact` |
+| Oh My Pi (`oh-my-pi`) | `session_shutdown` | `dynamicContext`, `clockContext` | Turn end | `session.compacting` | `session_compact` |
+| Forge (`forge`) | None | None | None | None | None |
+| Gemini (`gemini`) | None | None | None | None | None |
+| Unreal (`unreal`) | None | None | None | None | None |
+
+- "None" under "Session closes at" means the harness has no verified exit event. On a local connection, its turn ends reach the daemon as session-end calls. The other integrations report only the reply at a turn end, so the later exit still closes the session.
+- `clockContext` is the current date and time. The integration delivers it with each prompt, outside the memory context.
+- "Turn end" means each reply reaches the live transcript when its turn finishes. Kimi's hooks name neither a reply nor a transcript file, so Signet records only the prompts.
+- "None" in the last column means the harness, or the hooks its connector installs, does not hand Signet the summary. Signet then saves no summary and does not start a new recall epoch.
 
 When a connector targets a remote instance, it reads the transcript file on your machine and uploads the bytes; the instance never reads a path on your machine. Later turns upload only the new bytes, and an interrupted upload resumes instead of duplicating evidence. See [Remote harness connectors](/remote-connectors/).
 

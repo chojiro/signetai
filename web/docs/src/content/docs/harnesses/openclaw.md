@@ -61,9 +61,10 @@ Signet writes `HOOK.md`, `handler.js`, `package.json`, and `MIGRATION.md` to `<w
 | `before_prompt_build`, `before_agent_start`, after a count of 20 prompt hooks; the count resets at `agent_end` and compaction | [`POST /api/hooks/session-checkpoint-extract`](/api/sessions-hooks/#post-apihookssession-checkpoint-extract) | Records a checkpoint |
 | `before_compaction` | [`POST /api/hooks/pre-compaction`](/api/sessions-hooks/#post-apihookspre-compaction) | Adds Signet's summary guidance to the compaction |
 | `after_compaction` | [`POST /api/hooks/compaction-complete`](/api/sessions-hooks/#post-apihookscompaction-complete) | Sends the summary. If the event carries no summary text, the plugin reads the latest one from the session file |
-| `agent_end` | [`POST /api/hooks/session-end`](/api/sessions-hooks/#post-apihookssession-end) | Records the turn and sends the session file path, or the messages when there is no session file |
+| `agent_end` | [`POST /api/hooks/stop`](/api/sessions-hooks/#post-apihooksstop) | Records the last reply of the turn. With a remote daemon, the plugin uploads the session file, or the messages when there is no session file, to [`session-end`](/api/sessions-hooks/#post-apihookssession-end) instead |
+| `session_end` | [`POST /api/hooks/session-end`](/api/sessions-hooks/#post-apihookssession-end) | Closes the session. Skipped when OpenClaw reports the reason `compaction`, because the conversation continues |
 
-`agent_end` is a turn boundary, not the end of the session. The plugin sends no final session event, so Signet closes OpenClaw sessions through its own final reasons or the stale-session sweep. See [Turn and final boundaries](/hooks/#turn-and-final-boundaries).
+`agent_end` is a turn boundary, not the end of the session. See [Turn and final boundaries](/hooks/#turn-and-final-boundaries).
 
 The plugin registers these tools: `memory_search`, `memory_store`, `memory_get`, `memory_list`, `memory_modify`, `memory_forget`, and `session_search`. It also adds a short memory section to OpenClaw's system prompt that tells the agent to use `memory_search` and `memory_get` before it answers about past work.
 

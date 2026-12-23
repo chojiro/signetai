@@ -55,6 +55,7 @@ Start a new Oh My Pi process after connecting.
 | `session_start` | Requests session context. | [`session-start`](/api/sessions-hooks/#post-apihookssession-start) |
 | `input` | Starts the prompt-submit request without delaying input. | [`user-prompt-submit`](/api/sessions-hooks/#post-apihooksuser-prompt-submit) |
 | `before_agent_start` | Waits once for prompt submit, checks for agent messages, then returns one hidden message with any session context, recall, messages, and clock line. | [`notifications`](/api/sessions-hooks/#post-apihooksnotifications) |
+| `agent_end` | Records the last reply of the run. | [`stop`](/api/sessions-hooks/#post-apihooksstop) |
 | `session.compacting` | Reports the compaction and passes Signet's guidelines and summary prompt to the compaction. | [`pre-compaction`](/api/sessions-hooks/#post-apihookspre-compaction) |
 | `session_compact` | Sends the compaction summary. | [`compaction-complete`](/api/sessions-hooks/#post-apihookscompaction-complete) |
 | `session_switch`, `session_branch` | Ends the previous session with the transcript from its session file, then starts the new one. | [`session-end`](/api/sessions-hooks/#post-apihookssession-end), `session-start` |

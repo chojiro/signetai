@@ -63,8 +63,9 @@ Connect also deletes the legacy `~/.config/opencode/memory.mjs` and its config e
 | `experimental.chat.system.transform`, `tool.execute.before` | [`POST /api/hooks/notifications`](/api/sessions-hooks/#post-apihooksnotifications) | Fetches unread cross-agent messages |
 | `tool.execute.after` for the `skill` tool | `POST /api/hooks/skill-invocation` | Records the skill use |
 | `experimental.session.compacting` | [`POST /api/hooks/pre-compaction`](/api/sessions-hooks/#post-apihookspre-compaction) | Adds Signet's summary guidelines to the compaction prompt |
-| `session.idle` | [`POST /api/hooks/session-end`](/api/sessions-hooks/#post-apihookssession-end) | Turn boundary. Sends the transcript with `reason: "session.idle"` |
-| `session.deleted` | [`POST /api/hooks/session-end`](/api/sessions-hooks/#post-apihookssession-end) | Final boundary. The daemon queues capture of the turns it already recorded. The plugin also tries to send the transcript, but OpenCode has deleted the messages by then |
+| `session.idle` | [`POST /api/hooks/stop`](/api/sessions-hooks/#post-apihooksstop) | Turn boundary. Records the last reply of the turn, once. With a remote daemon, the plugin uploads the transcript to [`session-end`](/api/sessions-hooks/#post-apihookssession-end) instead |
+| `session.compacted` | [`POST /api/hooks/compaction-complete`](/api/sessions-hooks/#post-apihookscompaction-complete) | Sends the summary OpenCode wrote to the session and starts a new recall epoch |
+| `session.deleted` | [`POST /api/hooks/session-end`](/api/sessions-hooks/#post-apihookssession-end) | Final boundary. The daemon queues capture of the turns it already recorded, because OpenCode has deleted the messages by then |
 
 How the context reaches the model:
 
@@ -72,11 +73,10 @@ How the context reaches the model:
 - Dynamic context (identity, `MEMORY.md`, continuity) on the first turn, recall, and the current time are added to the user message sent to the model provider.
 - The plugin strips Signet's context blocks from the model's reply text.
 
-What OpenCode sessions do not send:
+Limits:
 
-- **`session.idle` is not a session end.** It fires when OpenCode finishes responding. The daemon treats it as a turn: on a local daemon it captures nothing and returns `{ "memoriesSaved": 0, "queued": false }`. With a remote daemon, the connector uploads a transcript snapshot. See [Turn and final boundaries](/hooks/#turn-and-final-boundaries).
-- **Assistant replies are not recorded.** The plugin never calls the stop hook, so on a local daemon Signet gets only the user turns ([#2487](https://github.com/Signet-AI/signetai/issues/2487)). Deleting the session does not add the replies, because OpenCode removes the messages before the plugin can read them. Sessions you never delete close through the daemon's stale-session sweep.
-- **Compaction complete is never sent.** The plugin waits for a `summary` field on OpenCode's `session.compacted` event, and OpenCode does not send one, so no compaction summary is saved and the recall epoch does not reset ([#2486](https://github.com/Signet-AI/signetai/issues/2486)).
+- **`session.idle` is not a session end.** It fires when OpenCode finishes responding. See [Turn and final boundaries](/hooks/#turn-and-final-boundaries).
+- **Only the last reply of a turn is recorded on a local daemon.** Text the model writes before a tool call is not. Sessions you never delete close through the daemon's stale-session sweep.
 
 ## Plugin tools
 
