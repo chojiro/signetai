@@ -158,7 +158,7 @@ What a sync does:
 - Unchanged files are not reprocessed.
 - When a file changes, claims that cite it stay. An active claim written by Dreaming is flagged for review if the file no longer contains the text it quotes.
 - When a sync confirms that an item is gone, such as a deleted or renamed vault note, a GitHub item, a Notion page, a Discord message, or a harness memory file, Signet deletes its text, search entry, and chunks and keeps an empty tombstone row for provenance. A renamed note is indexed under its new path.
-- Signet removes a vault note only when the file is gone or your settings exclude it, and only after a scan that read the whole vault. If the vault folder has no notes in it, a folder or note can't be read, or a scan stops partway, every note stays and the source shows as paused with the reason. An emptied note keeps its last indexed text until you delete the file or remove the source.
+- Signet removes a vault note only when the file is gone or empty, or your settings exclude it, and only after a scan that read the whole vault. If the vault folder has no notes in it, a folder or note can't be read, or a scan stops partway, every note stays and the source shows as paused with the reason. An emptied note keeps its last indexed text until you delete the file or remove the source.
 - A note that disappears and comes back, for example on a drive that was unplugged, is indexed again by the next scan.
 - When one vault contains another, a note stays indexed as long as either source covers it.
 
