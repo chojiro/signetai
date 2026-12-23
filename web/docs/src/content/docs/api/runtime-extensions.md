@@ -379,12 +379,16 @@ the CLI. Requires `admin`. Takes no body. One harness action runs at a time.
 |---|---|
 | `400` | Unsupported id. Use the CLI for that integration. |
 | `409` | Another harness action is running. |
-| `500` | The action failed, timed out after 30 seconds, or was cancelled. Partial files may remain; run the same action again. |
+| `500` | The action failed, timed out after 150 seconds, or was cancelled. Partial files may remain; run the same action again. |
 
 ### POST /api/harnesses/:id/disconnect
 
 Remove Signet's integration for a harness. It does not remove the harness or
-any memories. Same permission, response shape, and errors as connect.
+any memories. Same permission and errors as connect.
+
+**Response:** `{ "success": true, "id", "action", "message", "kept": [] }`. `kept`
+lists files that changed after Signet wrote them and were left in place. Returns
+`500` and changes nothing when the harness is connected to another workspace.
 
 ### Repair and reinitialize
 
@@ -403,7 +407,7 @@ needs the body `{ "confirm": true }`; otherwise it returns `400` with
 |---|---|
 | `400` | Unsupported id, the connector does not support the action, or confirmation is missing. |
 | `409` | Another harness action is running. |
-| `500` | `{ "success": false, "id", "action", "error" }`. The action failed, timed out after 30 seconds, or was cancelled. |
+| `500` | `{ "success": false, "id", "action", "error" }`. The action failed, timed out after 150 seconds, or was cancelled. |
 | `503` | The connector is unavailable. |
 
 ### POST /api/harnesses/regenerate

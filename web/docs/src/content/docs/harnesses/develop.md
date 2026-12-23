@@ -28,7 +28,8 @@ A session can have only one active runtime path. If a plugin and hook commands b
    | `name` | Display name, such as `"Gemini"` |
    | `harnessId` | The `<id>` users pass to `signet connect` |
    | `install(basePath)` | Writes hooks, plugin, MCP entry, and identity file through the install ledger. Returns `{ success, message, filesWritten, configsPatched?, warnings?, skipped? }`. `basePath` is the Signet workspace. |
-   | `removeSignatures(basePath)` | Removes Signet's own entries by exact signature, for installs made before the ledger and for files the user changed since. Only touch a file that carries Signet's own marker. Returns `{ filesRemoved, configsPatched? }`. |
+   | `removeSignatures(basePath)` | Removes an install made before the ledger existed. Prove from a file's contents that Signet wrote it, never from its name. Remove files with `removeFile()` and return `this.cleanConfigs()` as `configsPatched`. |
+   | `configCleaners()` | Maps each config file the harness or user also edits to a function that returns the text without Signet's entries, the same text when it holds none, or `null` when it cannot be parsed. |
    | `isInstalled()` | `true` while Signet's entries are present |
    | `getConfigPath()` | The harness's main config file |
 
@@ -65,7 +66,7 @@ Use the `@signet/connector-base` helpers instead of writing config files by hand
 - For an identity file, return its path from `identityTarget()` and call `projectIdentity(ledger, basePath, target)`. It refuses to replace a file Signet did not generate, redacts credentials from `MEMORY.md`, and the daemon reuses it to keep the file current.
 - Build hook commands with `buildHookCommand(launcher, event, harness, { output })` and recognize them with `isSignetHookCommand(command, harness)`. A CI test parses every connector's installed hook commands with the real `signet hook` options.
 
-`uninstall(basePath)` replays the ledger in reverse: it removes files and links Signet created, restores the previous bytes of files it changed, and leaves any path the user changed since (reported in `kept`). It then calls `removeSignatures()`. `signet disconnect <id>` and the dashboard then check `isInstalled()` and keep the connector registered if it still reports `true`.
+`uninstall(basePath)` replays the ledger in reverse: it removes files and links Signet created, restores the previous bytes of files it changed, and leaves any path the user changed since (reported in `kept`). In a config that changed since, it only takes out Signet's entries with `configCleaners()`. The ledger file stays afterward with no entries, so a second disconnect changes nothing. `removeSignatures()` runs only when an install has no ledger: on disconnect, or at the start of its first connect. If the ledger belongs to another workspace, `uninstall()` fails and names it.
 
 Keep other tools' hooks and MCP servers when you merge and remove entries. Report a step you could not finish in `skipped`; a required skipped step fails the connect. `signet connect`, setup, sync, update, and the dashboard all go through the same connect path, which restores every file it touched when the connect fails. Return the files `install()` can touch from `getInstallPaths()`, and the harness home from `installHome()`, so that two homes get separate ledgers.
 

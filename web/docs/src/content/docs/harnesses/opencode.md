@@ -49,7 +49,7 @@ The MCP entry runs `signet connector mcp opencode`, which proxies to the daemon'
 
 The launcher may be an absolute path or a Node or Bun invocation instead of `signet`; see [Installed hook and MCP launchers](/hooks/#installed-hook-and-mcp-launchers).
 
-Connect also deletes the legacy `~/.config/opencode/memory.mjs` and its config entries, and an old `plugins/.signet-api-key` file. If the workspace `AGENTS.md` still contains an old Signet-generated block, connect removes that block.
+The first connect also deletes a `~/.config/opencode/memory.mjs` that Signet generated, with its config entries, and an old `plugins/.signet-api-key` file. A `memory.mjs` you wrote yourself is left alone. If the workspace `AGENTS.md` still contains an old Signet-generated block, connect removes that block.
 
 `AGENTS.md` is built from the workspace `AGENTS.md`, then `SOUL.md`, `IDENTITY.md`, `USER.md`, and `MEMORY.md`, under a "do not edit" header. Signet owns it. While `opencode` is listed under `harnesses` in `agent.yaml`, the daemon rewrites it when those files change. In other [identity modes](/configuration/workspace-identity/#identity-files), connect deletes a previously generated copy and writes none. Without a valid local workspace, connect writes only the plugin and the config entries.
 
@@ -111,7 +111,7 @@ The output should include `opencode`. Your OpenCode config file should list `./p
 signet disconnect opencode
 ```
 
-Disconnect deletes `plugins/signet.mjs`, a generated `AGENTS.md`, the skill links Signet made, and the legacy `memory.mjs`. From each OpenCode config file it removes the plugin entry, `mcp.signet`, and `agent.signet-pipeline`, and drops `mcp` or `agent` when nothing else is left. It also deletes the stored OpenCode connector key, if there is one, and requests its revocation.
+Disconnect deletes `plugins/signet.mjs`, a generated `AGENTS.md`, and the skill links Signet made. From each OpenCode config file it removes the plugin entry, `mcp.signet`, and `agent.signet-pipeline`, and drops `mcp` or `agent` when nothing else is left. It also deletes the stored OpenCode connector key, if there is one, and requests its revocation.
 
 It leaves any session evidence still waiting to upload (pass `--purge-outbox` to delete it), and everything already in Signet.
 
