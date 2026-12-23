@@ -136,7 +136,7 @@ Session start and prompt submit append unread messages to their response, up to 
 
 Delivery is not acknowledgement. An agent must call `agent_message_ack` (or [the ack endpoint](/api/sessions-hooks/#post-apicross-agentmessagesmessageidack)) after it handles a message, or later hooks deliver it again. Peer messages are labeled as untrusted coordination data, not instructions.
 
-Harnesses that carry Signet's messaging tools and send session start (Claude Code, Codex, OpenCode, Kimi, Muse Code, Hermes Agent, and pi) get an Agent Messaging section at session start. Kimi's session-start hook currently fails before it reaches the daemon ([#2350](https://github.com/Signet-AI/signetai/issues/2350)). It names the session's agent and session key, explains direct messages versus the board, and lists up to five active board topics.
+Harnesses that carry Signet's messaging tools and send session start (Claude Code, Codex, OpenCode, Kimi, Muse Code, Hermes Agent, and pi) get an Agent Messaging section at session start. It names the session's agent and session key, explains direct messages versus the board, and lists up to five active board topics.
 
 ## Direct-message wake
 

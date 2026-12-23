@@ -47,7 +47,7 @@ Read the result of `signet update check --force` before you install. If every re
 
 1. Installs the new version the same way Signet was installed. For npm, pnpm, Bun, or Yarn it runs that package manager's global install; for npm 12, see [Update with npm 12](#update-with-npm-12). For a native install it downloads the release and checks each file's size and SHA-256 against the release manifest. If both kinds are present, it updates the native one.
 2. Runs the installed binary to confirm its version.
-3. Tries to update built-in skills and to re-register hooks for Claude Code, Codex, OpenCode, OpenClaw, Oh My Pi, and Pi when it finds them. This includes harnesses you disconnected, if their config files are still there ([#2482](https://github.com/Signet-AI/signetai/issues/2482)). The update can succeed even if this step fails.
+3. Tries to update built-in skills and to re-register hooks for every connected harness. Harnesses you disconnected stay disconnected. The update can succeed even if this step fails.
 4. Tries to update the source checkout at `<workspace>/signetai`, if you have one. It only fast-forwards the default branch, and skips a checkout that is on another branch or has local commits. If it stashes local changes, it prints how to restore them.
 
 If a native install is active and a package-manager copy is also present, it prints how to remove the copy.

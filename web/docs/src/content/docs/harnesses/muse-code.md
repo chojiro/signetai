@@ -114,16 +114,10 @@ signet disconnect muse-code
 
 Disconnect removes the Signet hooks and `mcp_servers.signet` and keeps `schema_version` and the rest of the file. If the file fails the checks listed under [Settings file](#settings-file), disconnect stops with the reason. Captured session evidence stays. Add `--purge-outbox` to also delete session evidence that has not been delivered yet.
 
-When the hook launcher is Node.js or Bun running `signet.js` instead of a `signet` executable, Signet does not recognize its own hook commands. Connecting again then adds a second set of hooks, and disconnect leaves the hooks in place while reporting success ([#2484](https://github.com/Signet-AI/signetai/issues/2484)). Remove those entries by hand.
-
 ## Troubleshooting
 
 **Connect fails with "Refusing to modify".** The settings file failed one of the checks under [Settings file](#settings-file). The message names the problem.
 
 **Connect refuses because of `SIGNET_AGENT_ID`.** Unset it, or set it to `default`, and connect again.
-
-**Signet runs twice on each event.** See the launcher problem under [Disconnect](#disconnect). Delete the duplicate Signet hook groups, then connect again.
-
-**Signet hooks come back after you disconnect.** `signet sync` reinstalls every harness listed under `harnesses` in `agent.yaml`. Remove `muse-code` from that list.
 
 **The hooks reach the wrong workspace or daemon.** The workspace path and daemon URL are written into the hook commands. Run `signet connect muse-code` again from the environment you want.

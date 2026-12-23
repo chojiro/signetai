@@ -45,7 +45,7 @@ Signet patches every OpenClaw config file it finds. It looks in `$OPENCLAW_CONFI
 | `hooks.internal.entries.signet-memory.enabled` | `false` on the plugin path, `true` on the legacy path |
 | `agents.defaults.workspace` | The Signet workspace. `signet connect` always sets it; `signet setup` sets it only when asked |
 
-Before each write, Signet saves the previous file, minus any Signet API keys or tokens, in the connector's install ledger in the workspace. If the backup cannot be saved, the config is not written. Signet also renames an old `signet-memory` plugin entry to `signet-memory-openclaw` and moves a top-level `signet.daemonUrl` into the plugin config. On the plugin path, Signet then replaces that value with the daemon URL it connects to, so check `config.daemonUrl` after migrating.
+Before each write, Signet saves the previous file, minus any Signet API keys or tokens, in the connector's install ledger in the Signet config directory (`~/.config/signet`, or `%APPDATA%\signet` on Windows). If the backup cannot be saved, the config is not written. Signet also renames an old `signet-memory` plugin entry to `signet-memory-openclaw` and moves a top-level `signet.daemonUrl` into the plugin config. On the plugin path, Signet then replaces that value with the daemon URL it connects to, so check `config.daemonUrl` after migrating.
 
 Signet writes `HOOK.md`, `handler.js`, `package.json`, and `MIGRATION.md` to `<workspace>/hooks/agent-memory/` on every install. These files serve only the legacy hook path. If the workspace `AGENTS.md` has an old Signet-generated block, Signet removes it.
 
@@ -120,7 +120,7 @@ In every OpenClaw config file, this:
 
 It removes the four hook files from `<workspace>/hooks/agent-memory/` and the extension link Signet created. A config file Signet changed and you have not edited since is restored to its earlier bytes. It then deletes the stored connector credential, if any, and requests its revocation.
 
-It leaves the global plugin package and `agents.defaults.workspace`. Memories and transcripts stay in Signet. Session evidence that has not been uploaded is kept unless you pass `--purge-outbox`.
+It leaves the global plugin package. `agents.defaults.workspace` stays as it is, unless the whole config file was restored to its earlier bytes; then the earlier value returns. Memories and transcripts stay in Signet. Session evidence that has not been uploaded is kept unless you pass `--purge-outbox`.
 
 ## Troubleshooting
 

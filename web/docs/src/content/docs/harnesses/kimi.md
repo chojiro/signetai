@@ -70,14 +70,14 @@ The hook commands carry no daemon URL or credential. `signet hook` uses the targ
 }
 ```
 
-`command` and any arguments before `connector` are the resolved Signet launcher. `signet connector mcp kimi` relays MCP requests to the daemon with the credential stored for Kimi. Other servers are kept. If `mcp.json` is not valid JSON, connect skips the MCP entry and prints a warning. See the [MCP server reference](/mcp/) for the tools.
+`command` and any arguments before `connector` are the resolved Signet launcher. `signet connector mcp kimi` relays MCP requests to the daemon with the credential stored for Kimi. Other servers are kept. If `mcp.json` is not valid JSON, connect fails and undoes its changes. See the [MCP server reference](/mcp/) for the tools.
 
 ## What happens during a session
 
 | Kimi event | Signet route | Effect |
 |---|---|---|
-| `SessionStart` | [`POST /api/hooks/session-start`](/api/sessions-hooks/#post-apihookssession-start) | Fails before the request today ([#2350](https://github.com/Signet-AI/signetai/issues/2350)). |
-| `UserPromptSubmit` | [`POST /api/hooks/user-prompt-submit`](/api/sessions-hooks/#post-apihooksuser-prompt-submit) | Fails before the request today ([#2350](https://github.com/Signet-AI/signetai/issues/2350)). |
+| `SessionStart` | [`POST /api/hooks/session-start`](/api/sessions-hooks/#post-apihookssession-start) | Adds Signet context to the session. |
+| `UserPromptSubmit` | [`POST /api/hooks/user-prompt-submit`](/api/sessions-hooks/#post-apihooksuser-prompt-submit) | Records the prompt and adds recalled memories. |
 | `SessionEnd` | [`POST /api/hooks/session-end`](/api/sessions-hooks/#post-apihookssession-end) | Ends the session. On a local daemon it returns `"queued": false` and captures no transcript file ([#2014](https://github.com/Signet-AI/signetai/issues/2014)). |
 
 Signet declares `SessionEnd` as Kimi's final boundary and declares no turn boundary; see [Turn and final boundaries](/hooks/#turn-and-final-boundaries). The connector installs no notification hooks beyond session start and prompt submit, and no idle wake; see [Harness capabilities](/hooks/#harness-capabilities).
@@ -107,5 +107,3 @@ Disconnect removes the Signet `[[hooks]]` blocks from `config.toml`, `mcpServers
 ## Troubleshooting
 
 **The hooks went to the wrong Kimi home.** The connector picks the home from `KIMI_SHARE_DIR`, `KIMI_CODE_HOME`, and which of `~/.kimi` and `~/.kimi-code` exist. Disconnect, set the variable Kimi uses, and connect again.
-
-**Signet hooks come back after you disconnect.** `signet sync` reinstalls every harness listed under `harnesses` in `agent.yaml`. Remove `kimi` from that list.

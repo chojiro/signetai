@@ -28,7 +28,7 @@ A session can have only one active runtime path. If a plugin and hook commands b
    | `name` | Display name, such as `"Gemini"` |
    | `harnessId` | The `<id>` users pass to `signet connect` |
    | `install(basePath)` | Writes hooks, plugin, MCP entry, and identity file through the install ledger. Returns `{ success, message, filesWritten, configsPatched?, warnings?, skipped? }`. `basePath` is the Signet workspace. |
-   | `removeSignatures(basePath)` | Removes Signet's own entries by exact signature, for installs made before the ledger and for files the user changed since. Returns `{ filesRemoved, configsPatched? }`. |
+   | `removeSignatures(basePath)` | Removes Signet's own entries by exact signature, for installs made before the ledger and for files the user changed since. Only touch a file that carries Signet's own marker. Returns `{ filesRemoved, configsPatched? }`. |
    | `isInstalled()` | `true` while Signet's entries are present |
    | `getConfigPath()` | The harness's main config file |
 
@@ -58,8 +58,7 @@ A session can have only one active runtime path. If a plugin and hook commands b
 
 Use the `@signet/connector-base` helpers instead of writing config files by hand:
 
-- `this.ledger(basePath)` returns the connector's install ledger. Write every file through `ledger.write(path, content)`, link with `ledger.link()`, and remove stale files with `ledger.remove()`. The ledger saves the previous bytes before it overwrites a file; if it cannot save them, the write does not happen. Use `ledger.adopt(path, change)` around a harness command that edits a file itself.
-- `writeConfigText()` writes in place; pass it as `ledger.write(path, content, { write: writeConfigText })` for files that may be symlinks.
+- `this.ledger(basePath)` returns the connector's install ledger. Write every file through `ledger.write(path, content)`, link with `ledger.link()`, and remove stale files with `ledger.remove()`. The ledger saves the previous bytes before it overwrites a file; if it cannot save them, the write does not happen. A config file that is a symlink is written and restored through the link. Use `ledger.adopt(path, change)` around a harness command that edits a file itself.
 - `resolveSignetCliCommand()` finds the `signet` launcher for hook commands. `readMcpLauncher()` and `cliFromMcp()` keep a launcher the user already registered.
 - `this.stripLegacySignetBlock(basePath)` removes an old Signet block from the workspace `AGENTS.md`. Call it at the start of `install()`.
 - `this.linkWorkspaceSkills(ledger, basePath, harnessHome)` links `<workspace>/skills` into the harness home through the ledger.
@@ -68,7 +67,7 @@ Use the `@signet/connector-base` helpers instead of writing config files by hand
 
 `uninstall(basePath)` replays the ledger in reverse: it removes files and links Signet created, restores the previous bytes of files it changed, and leaves any path the user changed since (reported in `kept`). It then calls `removeSignatures()`. `signet disconnect <id>` and the dashboard then check `isInstalled()` and keep the connector registered if it still reports `true`.
 
-Keep other tools' hooks and MCP servers when you merge and remove entries. Report a step you could not finish in `skipped`; a required skipped step fails the connect. `signet connect`, setup, sync, update, and the dashboard all go through the same connect path, which uninstalls again when the connect fails.
+Keep other tools' hooks and MCP servers when you merge and remove entries. Report a step you could not finish in `skipped`; a required skipped step fails the connect. `signet connect`, setup, sync, update, and the dashboard all go through the same connect path, which restores every file it touched when the connect fails. Return the files `install()` can touch from `getInstallPaths()`, and the harness home from `installHome()`, so that two homes get separate ledgers.
 
 ## Declare the hook lifecycle
 

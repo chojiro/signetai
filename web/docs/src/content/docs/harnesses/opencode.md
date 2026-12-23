@@ -22,7 +22,7 @@ signet connect opencode
 
 ### What connect changes
 
-Signet always uses `~/.config/opencode`. It does not follow `XDG_CONFIG_HOME` ([#2488](https://github.com/Signet-AI/signetai/issues/2488)).
+Signet uses `$XDG_CONFIG_HOME/opencode` when `XDG_CONFIG_HOME` is set, and `~/.config/opencode` otherwise. The paths below show the default.
 
 | Path | Change |
 |---|---|
@@ -111,9 +111,9 @@ The output should include `opencode`. Your OpenCode config file should list `./p
 signet disconnect opencode
 ```
 
-Disconnect deletes `plugins/signet.mjs`, a generated `AGENTS.md`, and the legacy `memory.mjs`. From each OpenCode config file it removes the plugin entry, `mcp.signet`, and `agent.signet-pipeline`, and drops `mcp` or `agent` when nothing else is left. It also deletes the stored OpenCode connector key, if there is one, and requests its revocation.
+Disconnect deletes `plugins/signet.mjs`, a generated `AGENTS.md`, the skill links Signet made, and the legacy `memory.mjs`. From each OpenCode config file it removes the plugin entry, `mcp.signet`, and `agent.signet-pipeline`, and drops `mcp` or `agent` when nothing else is left. It also deletes the stored OpenCode connector key, if there is one, and requests its revocation.
 
-It leaves the skill links in `~/.config/opencode/skills` ([#2489](https://github.com/Signet-AI/signetai/issues/2489)), any session evidence still waiting to upload (pass `--purge-outbox` to delete it), and everything already in Signet.
+It leaves any session evidence still waiting to upload (pass `--purge-outbox` to delete it), and everything already in Signet.
 
 ## Troubleshooting
 

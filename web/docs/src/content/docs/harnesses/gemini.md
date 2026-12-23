@@ -44,11 +44,11 @@ The MCP entry runs `signet connector mcp gemini`, which proxies to the daemon's 
 }
 ```
 
-The launcher may be an absolute path or a Node or Bun invocation instead of `signet`; see [Installed hook and MCP launchers](/hooks/#installed-hook-and-mcp-launchers). If `settings.json` is not valid JSON, connect leaves it unchanged and skips the MCP entry. `signet connect` does not print that warning.
+The launcher may be an absolute path or a Node or Bun invocation instead of `signet`; see [Installed hook and MCP launchers](/hooks/#installed-hook-and-mcp-launchers). If `settings.json` is not valid JSON, connect fails and leaves it unchanged.
 
-`GEMINI.md` is built from the workspace `AGENTS.md`, then `SOUL.md`, `IDENTITY.md`, `USER.md`, and `MEMORY.md`, under a "do not edit" header. It ends with an instruction to check for cross-agent messages at the start of each user turn with the `agent_message_inbox` MCP tool and acknowledge them with `agent_message_ack`. If `settings.json` sets `context.fileName`, Signet writes to the first name in that list instead, as long as it resolves inside `~/.gemini`. Connect replaces that file even if you wrote it yourself, so back it up first ([#2520](https://github.com/Signet-AI/signetai/issues/2520)). Connect writes no file when the workspace has no `AGENTS.md`. In other [identity modes](/configuration/workspace-identity/#identity-files), connect deletes a previously generated copy and writes none.
+`GEMINI.md` is built from the workspace `AGENTS.md`, then `SOUL.md`, `IDENTITY.md`, `USER.md`, and `MEMORY.md`, under a "do not edit" header. It ends with an instruction to check for cross-agent messages at the start of each user turn with the `agent_message_inbox` MCP tool and acknowledge them with `agent_message_ack`. If `settings.json` sets `context.fileName`, Signet writes to the first name in that list instead, as long as it resolves inside `~/.gemini`. If you wrote that file yourself, connect leaves it unchanged and prints a warning. Connect writes no file when the workspace has no `AGENTS.md`. In other [identity modes](/configuration/workspace-identity/#identity-files), connect deletes a previously generated copy and writes none.
 
-Signet owns `GEMINI.md`, but the daemon does not rewrite it when your identity files change ([#2480](https://github.com/Signet-AI/signetai/issues/2480)). Run `signet connect gemini` again after you edit them, or `signet sync` when `gemini` is listed under `harnesses` in `agent.yaml`.
+Signet owns the `GEMINI.md` it generated. The daemon rewrites it a few seconds after your identity files change.
 
 If the workspace `AGENTS.md` still contains an old Signet-generated block, connect removes that block.
 
@@ -80,4 +80,4 @@ Disconnect removes `mcpServers.signet` from `settings.json`, and the `mcpServers
 
 **Connect fails with "No valid Signet identity found".** The workspace is in managed identity mode and is missing required identity files. Run `signet setup`, or connect with `--path` pointing at your workspace.
 
-**Gemini CLI uses old identity text.** The daemon does not rewrite `GEMINI.md` when identity files change. Run `signet connect gemini` again, or `signet sync` when `gemini` is listed under `harnesses` in `agent.yaml`.
+**Gemini CLI uses old identity text.** The daemon rewrites `GEMINI.md` only while it is running. Start it, or run `signet sync`. A `GEMINI.md` you wrote yourself is never rewritten.

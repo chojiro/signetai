@@ -119,15 +119,11 @@ Separately from the connector, the daemon indexes Claude Code's own memory files
 signet disconnect claude-code
 ```
 
-Disconnect removes the Signet hook entries from `~/.claude/settings.json` and `mcpServers.signet` from `~/.claude.json`. It leaves your own hooks, the skill symlinks in `~/.claude/skills`, and captured session evidence. Add `--purge-outbox` to also delete session evidence that has not been delivered yet.
-
-When `~/.claude/settings.json` exists, the command removes those entries and then fails with "Harness integration removal could not be verified; registry state was retained", so the stored connector entry stays ([#2481](https://github.com/Signet-AI/signetai/issues/2481)). Disconnecting from the dashboard's harness list does not have this problem.
+Disconnect removes the Signet hook entries from `~/.claude/settings.json` and `mcpServers.signet` from `~/.claude.json`. It also removes the skill links Signet made in `~/.claude/skills`. It leaves your own hooks, your own skills, and captured session evidence. Add `--purge-outbox` to also delete session evidence that has not been delivered yet.
 
 ## Troubleshooting
 
-**Signet hooks come back after you disconnect.** `signet update install` reinstalls the Claude Code hooks whenever `~/.claude/settings.json` exists ([#2482](https://github.com/Signet-AI/signetai/issues/2482)). `signet sync` reinstalls every harness listed under `harnesses` in `agent.yaml`, so remove `claude-code` from that list before you disconnect.
-
-**The `signet` MCP server is missing.** If `~/.claude.json` is not valid JSON, connect skips the MCP entry and still reports success ([#2483](https://github.com/Signet-AI/signetai/issues/2483)). Fix the file and run `signet connect claude-code` again.
+**Connect fails with "could not parse".** `~/.claude.json` is not valid JSON, so Signet cannot add its MCP server. Connect undoes its changes. Fix the file and run `signet connect claude-code` again.
 
 **Session-start context is cut off by the timeout.** The hook timeout is fixed when the connector writes `settings.json`. After you change a timeout variable, run `signet connect claude-code` again.
 

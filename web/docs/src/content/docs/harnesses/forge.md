@@ -33,11 +33,11 @@ The connector writes into Forge's config directory. It uses the same directory F
 |---|---|
 | `<forge dir>/.mcp.json` | Adds or replaces the `mcpServers.signet` entry. Other servers and keys stay. |
 | `<forge dir>/AGENTS.md` | Your workspace `AGENTS.md`, without any Signet block, followed by `SOUL.md`, `IDENTITY.md`, `USER.md`, and `MEMORY.md` sections. Signet owns this file. Its first line is `# Managed by Signet (@signet/connector-forge)`. |
-| `<forge dir>/skills/<name>` | A symbolic link to each directory in `<workspace>/skills`. Existing links with the same name are replaced; other existing entries are skipped. |
+| `<forge dir>/skills/<name>` | A symbolic link to each directory in `<workspace>/skills`. An existing entry with the same name that Signet did not create is left alone. |
 
 The `signet` MCP entry runs `signet connector mcp forge`, which connects to the daemon with the credential saved by `signet connect`. The entry's `env` holds `SIGNET_PATH`, set to your workspace. It holds no API key. How the launcher command is chosen is in [Installed hook and MCP launchers](/hooks/#installed-hook-and-mcp-launchers).
 
-`AGENTS.md` is written only when the workspace uses the default `managed` identity mode and has an `AGENTS.md`. Connect replaces an existing `<forge dir>/AGENTS.md` even if you wrote it yourself, so back it up first ([#2495](https://github.com/Signet-AI/signetai/issues/2495)). With another identity mode, connect deletes a Signet-generated `AGENTS.md` and writes none.
+`AGENTS.md` is written only when the workspace uses the default `managed` identity mode and has an `AGENTS.md`. If you already have your own `<forge dir>/AGENTS.md`, connect leaves it unchanged and prints a warning. With another identity mode, connect deletes a Signet-generated `AGENTS.md` and writes none.
 
 If your workspace `AGENTS.md` still has a Signet block from an older version, connect removes that block and keeps the rest of the file.
 
@@ -51,7 +51,7 @@ Forge sends no events to Signet. There are no hook routes to list. In [Turn and 
 
 During a session:
 
-- Forge reads `AGENTS.md` as global instructions. Its contents are a copy made at connect or sync time, not live memory.
+- Forge reads `AGENTS.md` as global instructions. Its contents are a generated copy, not live memory.
 - The agent can call Signet's MCP tools. Memories it stores with `memory_store` are saved. Signet receives no transcript from Forge.
 - No hook delivers agent messages to Forge, and there is no wake. The agent reads messages with `agent_message_inbox`.
 
@@ -64,9 +64,9 @@ During a session:
 
 The full list is in [Environment variables](/configuration/environment/). Which agent the MCP tools act for is in [Agent identity](/mcp/#agent-identity).
 
-`AGENTS.md` and the skill links do not update when your identity files or skills change. To refresh them, run `signet connect forge` again, or `signet sync` when `forge` is listed under `harnesses` in your `agent.yaml`.
+The daemon rewrites `AGENTS.md` when your identity files change. To link skills you added since connecting, run `signet sync`.
 
-To move to another workspace, run `signet disconnect forge` first, then connect with `--path`. Connecting again without disconnecting keeps the old `SIGNET_PATH` in `.mcp.json` ([#2496](https://github.com/Signet-AI/signetai/issues/2496)).
+To move to another workspace, connect again with `--path`. Signet undoes the first workspace's install before it writes the new one.
 
 ## Check that it works
 
