@@ -131,10 +131,10 @@ Add `--profile <name>` for a profile install. This:
 
 - removes `<hermes home>/plugins/signet/` and the checkout copy, if Signet installed them
 - restores the previous `memory.provider` from the backup, or sets it to an empty value, then removes the backup
-- removes the `SIGNET_DAEMON_URL`, `SIGNET_TRUSTED_DAEMON_ORIGINS`, `SIGNET_AGENT_ID`, `SIGNET_AGENT_WORKSPACE`, `SIGNET_API_KEY`, and `SIGNET_TOKEN` lines from `.env`
+- removes the `SIGNET_DAEMON_URL`, `SIGNET_TRUSTED_DAEMON_ORIGINS`, `SIGNET_AGENT_ID`, `SIGNET_AGENT_WORKSPACE`, `SIGNET_API_KEY`, and `SIGNET_TOKEN` lines from `.env`, and puts back any the file had before you connected
 - deletes the stored connector credential, if any, and requests its revocation
 
-The `memory.provider` restore and the `.env` cleanup run only after Signet removes its copy in `<hermes home>/plugins/signet/`. If that copy is missing or Signet does not recognize it, those settings stay.
+If `config.yaml` is not valid YAML, disconnect stops and names the file. Fix it, then disconnect again. For an install made before Signet kept an install ledger, the `memory.provider` restore and the `.env` cleanup run only when Signet's own plugin is in `<hermes home>/plugins/signet/`. Otherwise those settings stay.
 
 Memories, transcripts, and the copies of Hermes memory files stay in Signet. Session evidence that has not been uploaded is kept unless you pass `--purge-outbox`.
 

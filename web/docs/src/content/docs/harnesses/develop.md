@@ -29,7 +29,7 @@ A session can have only one active runtime path. If a plugin and hook commands b
    | `harnessId` | The `<id>` users pass to `signet connect` |
    | `install(basePath)` | Writes hooks, plugin, MCP entry, and identity file through the install ledger. Returns `{ success, message, filesWritten, configsPatched?, warnings?, skipped? }`. `basePath` is the Signet workspace. |
    | `removeSignatures(basePath)` | Removes an install made before the ledger existed. Prove from a file's contents that Signet wrote it, never from its name. Remove files with `removeFile()` and return `this.cleanConfigs()` as `configsPatched`. |
-   | `configCleaners()` | Maps each config file the harness or user also edits to a function that returns the text without Signet's entries, the same text when it holds none, or `null` when it cannot be parsed. |
+   | `configCleaners()` | Maps each config file the harness or user also edits to a function `(text, original)`. It returns the text without Signet's entries, and puts back what `original` had under the same names. Count an entry as Signet's only in a form Signet has written. Return the same text when there is nothing to remove, and `null` when the file cannot be parsed or still holds a Signet entry you cannot remove; disconnect then refuses and names the file. |
    | `isInstalled()` | `true` while Signet's entries are present |
    | `getConfigPath()` | The harness's main config file |
 
