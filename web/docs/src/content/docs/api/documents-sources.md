@@ -1040,10 +1040,9 @@ Export the agent's stored conversations, one record at a time, in the
 exports as one message with role `unknown`.
 
 A conversation with no message text (empty, or nothing left after
-`messagesOnly`) cannot be imported, so it is not written. When any were
-skipped, the output ends with `{ "kind": "summary", "skipped": 2 }` (the last
-array element with `json=true`). Imports ignore that line. Records over the
-import size limits are still exported; an import rejects them.
+`messagesOnly`) cannot be imported, so it is left out. The daemon logs how many
+were left out when the export finishes. Records over the import size limits are
+still exported; an import rejects them.
 
 **Query parameters**
 
