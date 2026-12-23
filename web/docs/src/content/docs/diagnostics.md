@@ -49,7 +49,7 @@ Permissions: in `local` mode nothing needs a credential. In `hybrid` mode, loopb
 
 ## The daemon does not start
 
-`signet daemon start` waits up to 60 seconds for `/health/live`. If the process exits first or the deadline passes, the command fails and prints:
+`signet daemon start` waits up to 60 seconds for the daemon it launched to answer `/health/live`, then waits until it is ready. If the process exits first or the deadline passes, the command fails and prints:
 
 - whether the process exited or the 60-second deadline passed;
 - the exit code or signal, when known;
@@ -60,7 +60,7 @@ Startup stderr is in `runtime/logs/startup.log` in the workspace, or `~/Library/
 
 The CLI refuses to start a daemon for a workspace that is `missing` or `incomplete`. Run `signet workspace status`, restore the configured path, or run an explicit setup.
 
-Action: fix the error the output names (invalid config, port in use, missing workspace), then start again. `signet daemon start` returns as soon as the daemon is live, not ready; check readiness next.
+Action: fix the error the output names (invalid config, port in use, missing workspace), then start again. If the output says the port answers for another workspace, stop that daemon or set `SIGNET_PORT` to a free port.
 
 ## The daemon is up but not ready
 

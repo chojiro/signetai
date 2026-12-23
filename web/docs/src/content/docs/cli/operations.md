@@ -96,7 +96,7 @@ signet daemon start --runtime bun-js
 
 - The daemon starts on `SIGNET_PORT` when it is set, and on 3850 otherwise.
 - On Linux the CLI starts the daemon with `systemd-run --user`; on macOS it writes a launchd job. Every `SIGNET_*` variable and the harness location variables reach the daemon; see [Environment variables](/configuration/environment/).
-- `start` and `restart` check the requested runtime and daemon bundle before stopping a running daemon, so a bad `--runtime` or a missing bundle leaves the running daemon alone. `start` reports success only after the daemon answers its liveness check.
+- `start` and `restart` check the requested runtime and daemon bundle before stopping a running daemon, so a bad `--runtime` or a missing bundle leaves the running daemon alone. `start` reports success only after the daemon for this workspace is ready. If another process or another workspace's daemon answers on the port, `start` fails and names it.
 - On macOS, `stop` unloads the launchd job and removes its LaunchAgent plist, so the daemon stays stopped across logins until `signet daemon start`.
 - Start fails when the workspace is missing or incomplete. Run `signet setup` first.
 
