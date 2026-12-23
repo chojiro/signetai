@@ -1,4 +1,5 @@
 import { resolveImportSourceIdentity } from "../../sources/imports/source-identity";
+import { exportSummary } from "../../transcripts/import/adapter";
 import { encodeTranscriptExport } from "../../embeddings/vectors/projection-worker-client";
 import { namedReadOperation } from "../../recall/scope/named-content-reads";
 import { readPointerMiddleware } from "../../recall/scope/pointers";
@@ -298,6 +299,7 @@ export function registerTranscriptImportRoutes(parent: Hono): void {
 			messagesOnly = c.req.query("messagesOnly") === "true";
 		let cursor: [string, string, string] | undefined,
 			emitted = 0,
+			skipped = 0,
 			opened = false;
 		const encoder = new TextEncoder();
 		return new Response(
@@ -310,38 +312,40 @@ export function registerTranscriptImportRoutes(parent: Hono): void {
 							controller.enqueue(encoder.encode("["));
 							return;
 						}
-						if (emitted >= limit) {
-							if (json) controller.enqueue(encoder.encode("]\n"));
+						const finish = (): void => {
+							const summary = skipped ? exportSummary(skipped) : "";
+							const tail = json ? `${summary && emitted ? "," : ""}${summary}]\n` : summary && `${summary}\n`;
+							if (tail) controller.enqueue(encoder.encode(tail));
 							controller.close();
-							return;
-						}
-						const row = await readImportQuery<
-							Omit<Parameters<typeof buildExportTranscriptRecord>[0], "content"> & {
-								bytes: number;
-								speaker_user_id: string | null;
+						};
+						let line: string | null = null;
+						while (line === null) {
+							if (emitted >= limit) return finish();
+							const row = await readImportQuery<
+								Omit<Parameters<typeof buildExportTranscriptRecord>[0], "content"> & {
+									bytes: number;
+									speaker_user_id: string | null;
+								}
+							>(c, "sources.import.export", [...params, ...(cursor ?? [])]);
+							if (!row) return finish();
+							cursor = [row.created_at, row.session_key, row.agent_id];
+							const parts: Buffer[] = [];
+							for (let offset = 0; offset < row.bytes; offset += 1024 * 1024) {
+								c.req.raw.signal.throwIfAborted();
+								const part = await readImportQuery<{ content: string }>(c, "sources.import.export.content", [
+									offset + 1,
+									row.agent_id,
+									row.session_key,
+									row.created_at,
+									row.bytes,
+								]);
+								if (!part) throw new Error("Transcript changed during export; retry the export");
+								parts.push(Buffer.from(part.content, "hex"));
 							}
-						>(c, "sources.import.export", [...params, ...(cursor ?? [])]);
-						if (!row) {
-							if (json) controller.enqueue(encoder.encode("]\n"));
-							controller.close();
-							return;
+							line = (await encodeTranscriptExport(row, parts, messagesOnly, c.req.raw.signal)).line;
+							if (line === null) skipped++;
 						}
-						cursor = [row.created_at, row.session_key, row.agent_id];
-						const parts: Buffer[] = [];
-						for (let offset = 0; offset < row.bytes; offset += 1024 * 1024) {
-							c.req.raw.signal.throwIfAborted();
-							const part = await readImportQuery<{ content: string }>(c, "sources.import.export.content", [
-								offset + 1,
-								row.agent_id,
-								row.session_key,
-								row.created_at,
-								row.bytes,
-							]);
-							if (!part) throw new Error("Transcript changed during export; retry the export");
-							parts.push(Buffer.from(part.content, "hex"));
-						}
-						const encoded = await encodeTranscriptExport(row, parts, messagesOnly, c.req.raw.signal);
-						controller.enqueue(encoder.encode(`${json && emitted ? "," : ""}${encoded}${json ? "" : "\n"}`));
+						controller.enqueue(encoder.encode(`${json && emitted ? "," : ""}${line}${json ? "" : "\n"}`));
 						emitted++;
 					} catch {
 						controller.enqueue(
