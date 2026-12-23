@@ -124,7 +124,7 @@ updates:
 
 The daemon reads them when it starts, so restart it after editing the file by hand.
 
-If a command prints `Could not persist updates block to agent.yaml`, the change is lost at the next restart. This happens when the workspace has no `agent.yaml` or the file cannot be written.
+A setting that cannot be saved is refused: the command prints the reason, exits with an error, and the daemon keeps its previous settings.
 
 ## Command reference
 

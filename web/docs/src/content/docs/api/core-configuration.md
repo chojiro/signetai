@@ -490,6 +490,7 @@ but gets `403` for `agent.yaml` and `config.yaml`, even though
 | `409` | The save would change `memory.pipelineV2.paused`. |
 | `413` | `Content-Length` or `content` exceeds 1,048,576. |
 | `500` | The file could not be written, or the body could not be read (for example, JSON `null`). |
+| `503` | Another change to `agent.yaml` is still in progress. Retry after the time in `Retry-After`. |
 
 In an organization, a request that does not come through the daemon's local
 socket accepts only operator settings, not raw files. See

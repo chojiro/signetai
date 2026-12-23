@@ -1213,8 +1213,7 @@ const offlineUpdate = {
 					checkInterval?: number;
 					channel?: "stable" | "nightly";
 				};
-				const result = setUpdateConfigOffline(body);
-				return { success: true, ...result } as T;
+				return { success: true, config: setUpdateConfigOffline(body) } as T;
 			}
 			const state = getUpdateState();
 			return {
@@ -1237,6 +1236,7 @@ registerUpdateCommands(program, {
 	MIN_AUTO_UPDATE_INTERVAL,
 	configureHarnessHooks,
 	fetchFromDaemon,
+	fetchDaemonResult,
 	getSkillsSourceDir,
 	getTemplatesDir,
 	isOpenClawInstalled: () => new OpenClawConnector().isInstalled(),
