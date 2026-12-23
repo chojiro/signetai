@@ -389,9 +389,9 @@ codex-cli:
 | `package` | `acpx@<version>` | Package ref passed to the launcher. |
 | `mode` | `exec` | `exec` or `session`. With `session` and a `session` name, Signet passes `-s <session>`. |
 | `session` | | ACPX session name for `mode: session`. |
-| `cwd` | | Working directory. With `hooks: disabled` and no `cwd`, Signet uses an `acpx-background` directory in the workspace runtime directory. |
+| `cwd` | | Working directory. Without one, a run whose `hooks` is `disabled` or not set uses an `acpx-background` directory in the workspace runtime directory. |
 | `permissions` | not passed | `inherit`, `deny-all`, `approve-reads`, or `approve-all`. The last three pass `--deny-all`, `--approve-reads`, or `--approve-all`. |
-| `hooks` | `inherit` | `disabled` sets `SIGNET_NO_HOOKS=1` and `SIGNET_ENABLED=false` for the harness and defaults `allowedTools` to an empty list. `enabled` clears `SIGNET_NO_HOOKS`. |
+| `hooks` | not set | `disabled` sets `SIGNET_NO_HOOKS=1` and `SIGNET_ENABLED=false` for the harness and defaults `allowedTools` to an empty list. Not set does the same but leaves `allowedTools` alone. `inherit` keeps the daemon's environment and working directory. `enabled` clears `SIGNET_NO_HOOKS`. |
 | `terminal` | `inherit` | `false` or `disabled` passes `--no-terminal`. Also accepts `true`, `enabled`, `inherit`. |
 | `allowedTools` | | Passed as `--allowed-tools` (comma-joined). |
 | `format` | `quiet`, or `json` for sterile OpenCode targets and when `captureEvents` is `true` | `quiet` or `json`. `json` parses ACPX JSON events and extracts the final reply. `outputFormat` is accepted too. |
@@ -401,6 +401,10 @@ codex-cli:
 | `modelSelection` | `agent` for OpenCode, `acp` otherwise | `acp` passes the route's model as `--model`. `agent` leaves model choice to the harness's own config, except that sterile OpenCode targets still receive the route's model through an injected OpenCode config; `signet route doctor` warns about these targets. |
 | `timeoutMs` | `60000` | Deadline per call when the caller sets none. A caller deadline, such as the Dreaming pass timeout, takes precedence. |
 | `extraArgs` | | Extra ACPX arguments, placed after Signet's flags and before the agent name. |
+
+Signet recognizes its own runs only by the `acpx-background` directory. A target with a `cwd`, or with
+`hooks: inherit` or `hooks: enabled`, runs outside it, so Signet can capture those runs as your
+sessions.
 
 An ACPX target is available only when its launcher (`npx` or `bin`) is on the daemon's `PATH`.
 

@@ -896,9 +896,9 @@ the cursor it was given, so resuming re-inspects the unapplied candidates.
 ### POST /api/repair/background-sessions
 
 Purge one agent's captured sessions that came from Signet's own background
-agent runs, recognized by their working directory. It uses the same purge as a
-hard transcript delete. Your own sessions, including ones started through an
-agent SDK, are never matched.
+agent runs. A session matches only when it ran in the exact `acpx-background`
+directory of this workspace. It uses the same purge as a hard transcript delete.
+Everything else is kept.
 
 **Request body** (optional): `agentId`, `batchSize` (1–500, default 50),
 `dryRun` (default `true`; send `false` to purge). A dry run returns up to
