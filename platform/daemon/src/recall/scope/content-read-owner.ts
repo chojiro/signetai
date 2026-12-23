@@ -1282,11 +1282,13 @@ function namedReadStatement(request: NamedContentReadRequest): {
 				sql:
 					params.length === 4
 						? `SELECT MAX(updated_at) AS latestArtifactAt,
-			        SUM(CASE WHEN COALESCE(is_deleted, 0) = 1 THEN 1 ELSE 0 END) AS deletedArtifacts
+			        SUM(CASE WHEN COALESCE(is_deleted, 0) = 1 THEN 1 ELSE 0 END) AS deletedArtifacts,
+			        SUM(CASE WHEN COALESCE(is_deleted, 0) = 1 AND (content <> '' OR memory_sentence IS NOT NULL) THEN 1 ELSE 0 END) AS retainedArtifacts
 			   FROM memory_artifacts WHERE ? IS NOT NULL
 			     AND (source_id = ? OR (harness = 'obsidian' AND source_id IS NULL AND source_path >= ? AND source_path < ?))`
 						: `SELECT MAX(updated_at) AS latestArtifactAt,
-			        SUM(CASE WHEN COALESCE(is_deleted, 0) = 1 THEN 1 ELSE 0 END) AS deletedArtifacts
+			        SUM(CASE WHEN COALESCE(is_deleted, 0) = 1 THEN 1 ELSE 0 END) AS deletedArtifacts,
+			        SUM(CASE WHEN COALESCE(is_deleted, 0) = 1 AND (content <> '' OR memory_sentence IS NOT NULL) THEN 1 ELSE 0 END) AS retainedArtifacts
 			   FROM memory_artifacts WHERE ? IS NOT NULL AND source_id = ?`,
 				tables: ["memory_artifacts"],
 				result: "get",
