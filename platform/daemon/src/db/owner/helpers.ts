@@ -399,16 +399,27 @@ export function writeCommunityProjectionInTx(
 	return true;
 }
 
+export function prospectiveCompartment(
+	db: ReadDb,
+	writeScope: CompartmentWriteScope,
+): { readonly exists: boolean; readonly id: number | null; readonly key: string } {
+	const key = classificationsForWrite(db, writeScope).join(",");
+	if (!key) return { exists: true, id: null, key };
+	const row = prepareTypedStatement<{ id: number }>(db, "SELECT id FROM compartments WHERE key=?").get(key);
+	return { exists: Boolean(row), id: row?.id ?? null, key };
+}
+
 export function admitDocumentInTx(db: WriteDb, input: DocumentAdmissionInput): DocumentAdmissionResult {
 	const { source, agentId, project, author } = input;
 	const now = new Date().toISOString();
 	if (source.url !== null) {
+		const compartment = prospectiveCompartment(db, input.writeScope);
 		const access = readScopeSql("d", input.scope, { visibility: null, memory: null, session: null, source: "id" });
 		const existing = prepareTypedStatement<{ id: string; status: string }>(
 			db,
 			`SELECT id, status FROM documents d
 			 WHERE source_url = ? AND status NOT IN ('failed', 'deleted') AND d.agent_id=? AND d.project IS ? AND d.compartment_id IS ? AND ?${access.sql} ORDER BY d.id LIMIT 1`,
-		).get(source.url, agentId, project, input.compartment.id, input.compartment.exists ? 1 : 0, ...access.args);
+		).get(source.url, agentId, project, compartment.id, compartment.exists ? 1 : 0, ...access.args);
 		if (existing) {
 			const jobId = existing.status === "done" ? undefined : ensureDocumentJobInTx(db, existing.id, now);
 			return { deduplicated: true, id: existing.id, status: existing.status, jobId };

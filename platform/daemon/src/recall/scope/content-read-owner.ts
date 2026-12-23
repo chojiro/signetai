@@ -1,4 +1,4 @@
-import { classificationsForWrite, inFlightClassificationSql } from "@signet/core-binding";
+import { inFlightClassificationSql } from "@signet/core-binding";
 import { z } from "zod";
 import type { EpisodicSourceKind } from "../../dreaming/evidence/episodic-sources";
 import { dreamingReadPredicate } from "../../dreaming/evidence/read-scope";
@@ -483,12 +483,6 @@ export function executeContentRead(
 					: `${filtered} SELECT id,session_key,project,harness,score,memories_recalled,memories_used,novel_context_count,reasoning,created_at FROM filtered ORDER BY created_at DESC,id LIMIT ?`,
 			)
 			.all(...args, ...(request.project ? [request.project] : []), Math.max(1, Math.min(request.limit, 500)));
-	}
-	if (request.op === "dedupe_compartment") {
-		const key = classificationsForWrite(db, request.writeScope).join(",");
-		if (!key) return { exists: true, id: null, key };
-		const row = db.prepare("SELECT id FROM compartments WHERE key=?").get(key);
-		return { exists: Boolean(row), id: typeof row?.id === "number" ? row.id : null, key };
 	}
 	if (request.op === "forget_candidates") {
 		const req = request.request;

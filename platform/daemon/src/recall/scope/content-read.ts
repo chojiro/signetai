@@ -97,7 +97,6 @@ export type ContentReadRequest =
 			readonly project?: string;
 			readonly limit: number;
 	  }
-	| { readonly op: "dedupe_compartment"; readonly writeScope: import("@signet/core").CompartmentWriteScope }
 	| {
 			readonly op: "forget_candidates";
 			readonly legacy: boolean;

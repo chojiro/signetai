@@ -13,6 +13,7 @@ import { bindPrincipalAccess } from "../../auth/agent-access";
 import { readOrganization } from "../../auth/organization-store";
 import { localPrincipal, rolePermissions } from "../../auth/principal";
 import { closeDbAccessor, getDbAccessor } from "../../db/owner/accessor";
+import { prospectiveCompartment } from "../../db/owner/helpers";
 import { closeRegisteredDbOwnerMaintenance } from "../../db/maintenance/maintenance";
 import { classify } from "../../memory/classifications/classifications";
 import { registerMemoryRoutes } from "./memory-routes";
@@ -381,24 +382,22 @@ describe("organization transcript import reads", () => {
 	});
 });
 
-test("A14d prospective dedupe labels come from assignments without creating compartments", async () => {
-	expect(await contentRead({ op: "dedupe_compartment", writeScope: { agentId: "beta" } })).toEqual({
+test("A14d prospective dedupe labels come from assignments without creating compartments", () => {
+	const lookup = (writeScope: Parameters<typeof prospectiveCompartment>[1]) =>
+		getDbAccessor().withReadDb((db) => prospectiveCompartment(db, writeScope));
+	expect(lookup({ agentId: "beta" })).toEqual({
 		exists: true,
 		id: null,
 		key: "",
 	});
-	expect(
-		await contentRead({ op: "dedupe_compartment", writeScope: { agentId: "beta", sourceId: "hr-import" } }),
-	).toEqual({ exists: true, id: compartment, key: "cls_hr" });
+	expect(lookup({ agentId: "beta", sourceId: "hr-import" })).toEqual({ exists: true, id: compartment, key: "cls_hr" });
 	getDbAccessor().withWriteTx((db) => {
 		db.prepare("INSERT INTO classifications(id,name,created_at,updated_at) VALUES ('cls_new','New',?,?)").run(at, at);
 		db.prepare(
 			"INSERT INTO classification_assignments VALUES ('source','future-source','beta','cls_new','carol',?)",
 		).run(at);
 	});
-	expect(
-		await contentRead({ op: "dedupe_compartment", writeScope: { agentId: "beta", sourceId: "future-source" } }),
-	).toEqual({ exists: false, id: null, key: "cls_new" });
+	expect(lookup({ agentId: "beta", sourceId: "future-source" })).toEqual({ exists: false, id: null, key: "cls_new" });
 });
 
 test("A14d document URL dedupe cannot reveal a hidden duplicate", async () => {

@@ -3920,17 +3920,6 @@ export function registerMemoryRoutes(app: Hono, deps: MemoryRoutesDeps = {}): vo
 
 			const resolved = await resolveRouteReadScope(c, { project: documentProject ?? undefined });
 			if (resolved instanceof Response) return resolved;
-			const compartment = await contentRead<{ exists: boolean; id: number | null; key: string }>(
-				{
-					op: "dedupe_compartment",
-					writeScope: {
-						agentId: scopedAgent.agentId,
-						sessionKey: c.req.header("x-signet-session-key") ?? null,
-						sourceId: parseOptionalString(body.connector_id) ?? id,
-					},
-				},
-				c.req.raw.signal,
-			);
 			const result = await admitDocument(accessor, {
 				id,
 				source,
@@ -3938,7 +3927,6 @@ export function registerMemoryRoutes(app: Hono, deps: MemoryRoutesDeps = {}): vo
 				project: documentProject,
 				author,
 				scope: resolved.scope,
-				compartment,
 				writeScope: {
 					agentId: scopedAgent.agentId,
 					sessionKey: c.req.header("x-signet-session-key") ?? null,
