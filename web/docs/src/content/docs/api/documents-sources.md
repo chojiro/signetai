@@ -1039,10 +1039,11 @@ Export the agent's stored conversations, one record at a time, in the
 `signet-export` shape. A conversation whose stored text has no role markers
 exports as one message with role `unknown`.
 
-A conversation that transcript imports cannot accept (no messages, for example
-after `messagesOnly`, or over the record limits) is not written. When any were
+A conversation with no message text (empty, or nothing left after
+`messagesOnly`) cannot be imported, so it is not written. When any were
 skipped, the output ends with `{ "kind": "summary", "skipped": 2 }` (the last
-array element with `json=true`). Imports ignore that line.
+array element with `json=true`). Imports ignore that line. Records over the
+import size limits are still exported; an import rejects them.
 
 **Query parameters**
 
