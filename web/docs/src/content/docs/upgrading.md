@@ -126,8 +126,6 @@ The daemon reads them when it starts, so restart it after editing the file by ha
 
 If a command prints `Could not persist updates block to agent.yaml`, the change is lost at the next restart. This happens when the workspace has no `agent.yaml` or the file cannot be written.
 
-If `agent.yaml` uses Windows (CRLF) line endings and already has an `updates` block, the commands report success but add a second block, which makes the file invalid ([#2569](https://github.com/Signet-AI/signetai/issues/2569)). Edit the settings by hand in that case.
-
 ## Command reference
 
 | Command | What it does |

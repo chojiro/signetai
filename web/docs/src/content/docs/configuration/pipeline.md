@@ -116,7 +116,6 @@ The tracker runs when the embedding provider is not `none`, `enabled` is true, a
 | `guardrails.maxContentChars` | `800` | 50–100000 | `remember` content longer than this is split into several memories, unless the request has `structured` data. Oversized content cannot be combined with `supersedes`. |
 | `guardrails.chunkTargetChars` | `600` | 50–50000 | Target size for that split, which breaks on sentences |
 | `guardrails.recallTruncateChars` | `500` | 50–100000 | Recall shortens result content to this many characters and appends `[truncated]` |
-| `guardrails.contextBudgetChars` | `4000` | 200–100000 | Prompt-submit injection budget when the config file has a `hooks` block and neither it nor the active context profile sets `userPromptSubmit.maxInjectChars` ([#2368](https://github.com/Signet-AI/signetai/issues/2368)). See [userPromptSubmit](/configuration/hooks/#userpromptsubmit). |
 
 These are read on each request.
 

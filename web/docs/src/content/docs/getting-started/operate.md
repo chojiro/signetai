@@ -40,9 +40,8 @@ Whether the daemon comes back by itself depends on the system:
   start again after a crash or a reboot. To start it at login, see
   [Run the daemon as a service](/cli/operations/#run-the-daemon-as-a-service).
 - **macOS**: `start` installs a launchd job that restarts the daemon if it exits and
-  starts it at login. `stop` unloads the job, but leaves it installed, so it can
-  start again at your next login
-  ([#2382](https://github.com/Signet-AI/signetai/issues/2382)).
+  starts it at login. `stop` unloads the job and removes it, so the daemon stays
+  stopped until you run `signet daemon start` again.
 
 If systemd or launchd cannot launch the daemon, `start` runs it as an ordinary
 background process, which nothing restarts if it exits.
