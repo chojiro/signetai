@@ -144,7 +144,6 @@ export interface DbOwnerNativeMemoryIndex {
 	readonly content: string;
 	readonly sourceMtimeMs: number;
 	readonly sourceId: string | null;
-	readonly sharedWith?: readonly string[];
 	readonly sourceRoot: string | null;
 	readonly sourceExternalId: string | null;
 	readonly sourceParentPath: string | null;
