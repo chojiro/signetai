@@ -166,7 +166,7 @@ const status = await transport.outbox.status();
 
 `createNodeClient(target, options)` does the same in one call. `NodeTransportOptions` accepts `env`, `fetch`, `timeoutMs`, `retries`, `retryDelayMs`, `headers`, `deliveryPaths`, `hookLifecycle`, and `onTranscriptFailure`.
 
-`onTranscriptFailure(message, details)` is called when a hook call that carries a transcript fails, including during a later flush. `details` has `route`, `agentId`, `sessionKey`, `byteSize`, and `error`. Without it, the transport logs the same data with `console.warn`.
+`onTranscriptFailure(message, details)` is called when a hook call that carries a transcript fails, including during a later flush, or when its transcript file is gone and the call is sent without it. `details` has `route`, `agentId`, `sessionKey`, `byteSize`, and `error`. Without it, the transport logs the same data with `console.warn`.
 
 ### Delivery
 
@@ -184,6 +184,8 @@ Transcripts on a remote target (`target.remote` is `true`):
 - For `sessionEnd` with `transcript` or `transcriptPath`, the transport uploads the transcript in chunks through `/api/hooks/session-end/uploads` and sends `transcriptUpload: { uploadId }` instead. The limit is 256 MiB. An interrupted upload resumes on replay.
 - For `checkpointExtract` and `preCompaction`, a transcript up to 4 MiB is sent as `transcript`, read from `transcriptPath` when needed. A larger one is uploaded in chunks the same way, up to 256 MiB. `preCompaction` also appends inline transcript text to `sessionContext`.
 - For other hook calls with `transcriptPath`, the transport reads the file and sends its contents as `transcript`, up to 4 MiB.
+
+If the transcript file no longer exists, the hook is sent without a transcript, so `sessionEnd` still closes the session. This applies to queued entries too; one that had already uploaded every byte finishes with that upload. A file that exists but cannot be read, or that changed since the upload started, remains an error.
 
 On a loopback target the path is sent as is, and an inline `transcript` over 4 MiB on a delivery route is uploaded in chunks. If the daemon refuses the path, the transport retries once and sends the transcript as it would to a remote target.
 

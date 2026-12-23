@@ -177,7 +177,9 @@ after 24 hours without progress. If a saved upload ID returns `404` or `410`,
 replay clears that checkpoint, re-hashes the original file, and declares a new
 upload. A process exit after clearing the ID does not skip that re-hash on the
 next replay. A checksum rejection (`422`) gets one re-hash and redeclaration attempt.
-Changed files are never substituted, and a repeated rejection leaves the
+If the original file has been deleted, the session end is sent without a
+transcript so the session still closes, or with the saved upload when that
+already holds every byte. Changed files are never substituted, and a repeated rejection leaves the
 original reference pending for inspection rather than discarding evidence.
 Capture failures exit `1` and include a reason with `--json`. A queued capture
 receipt means accepted work, not completed processing. See the hook-upload
