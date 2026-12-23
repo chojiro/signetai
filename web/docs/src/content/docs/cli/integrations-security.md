@@ -132,7 +132,7 @@ Harness integrations call these commands. You rarely run them yourself.
 | `signet hook wake` | Wait for a direct message and wake the session. See [Direct message wake](/hooks/#direct-message-wake). |
 | `signet hook stop` | Record the reply that ends a turn. |
 | `signet hook session-end` | Close the session and queue its transcript for Dreaming. |
-| `signet hook pre-compaction` | Return summary instructions before the harness compacts the session. |
+| `signet hook pre-compaction` | Record a checkpoint before the harness compacts the session. Prints nothing unless you pass `--json`. |
 | `signet hook compaction-complete` | Save the summary after compaction. If transcript admission refuses it, prints `Summary not saved` and the reason. For a bypassed or temporary session it prints `Summary saved` although nothing is stored ([#2555](https://github.com/Signet-AI/signetai/issues/2555)). |
 | `signet hook synthesis` | Print the rendered `MEMORY.md` projection. It does not write `MEMORY.md` or start Dreaming; for that, use [`signet dream trigger`](/cli/knowledge/#signet-dream). |
 | `signet hook remember`, `signet hook recall` | Translate old harness memory commands. They read a JSON payload from stdin. |

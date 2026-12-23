@@ -52,7 +52,7 @@ If `SIGNET_AGENT_ID` is not set when you install, Signet writes the agent report
 | `prefetch`, before each turn | [`POST /api/hooks/user-prompt-submit`](/api/sessions-hooks/#post-apihooksuser-prompt-submit) | Sends the prompt and returns recall and the current time for the same turn. It waits up to 3 seconds; a slower answer arrives with the next turn |
 | `sync_turn`, after each turn | [`POST /api/hooks/stop`](/api/sessions-hooks/#post-apihooksstop) | Records the assistant reply |
 | `on_turn_start`, every 30 turns | [`POST /api/hooks/session-checkpoint-extract`](/api/sessions-hooks/#post-apihookssession-checkpoint-extract) | Records a checkpoint when the buffered transcript has at least 500 characters. A transcript over 4 MiB is uploaded in chunks first; a failed delivery is logged as a warning, and the outbox retries it when the failure is temporary |
-| `on_pre_compress` | [`POST /api/hooks/pre-compaction`](/api/sessions-hooks/#post-apihookspre-compaction) | Returns Signet's summary guidance to the Hermes compressor |
+| `on_pre_compress` | [`POST /api/hooks/pre-compaction`](/api/sessions-hooks/#post-apihookspre-compaction) | Records a checkpoint. Hermes compresses with its own prompt |
 | `on_delegation` | [`POST /api/hooks/notifications`](/api/sessions-hooks/#post-apihooksnotifications) | Fetches agent messages for the next prompt |
 | `on_memory_write` | Memory routes | Copies a built-in memory write into Signet (see below) |
 | `on_session_end` | [`POST /api/hooks/session-end`](/api/sessions-hooks/#post-apihookssession-end) | Closes the session and queues capture of the turns the provider buffered, or of Hermes's messages when the buffer is empty |

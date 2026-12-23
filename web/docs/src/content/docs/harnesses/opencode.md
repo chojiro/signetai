@@ -3,7 +3,7 @@ title: "OpenCode"
 description: "Install the Signet plugin and MCP server into OpenCode, and see which OpenCode events reach the daemon."
 ---
 
-The OpenCode connector installs a Signet plugin and Signet's MCP server. The plugin adds Signet context when a session starts, entity-gated recall on each prompt, cross-agent messages, and compaction guidance, and records each user turn. It also adds memory tools of its own. With a managed identity, the connector writes your identity into OpenCode's global `AGENTS.md`. OpenCode's `session.idle` marks the end of a turn, not of a session, so on a local daemon it captures nothing. Signet does not extract memories during a session. [Dreaming](/pipeline/) writes memory later from completed transcripts.
+The OpenCode connector installs a Signet plugin and Signet's MCP server. The plugin adds Signet context when a session starts, entity-gated recall on each prompt, and cross-agent messages, and records each user turn and reply. It also adds memory tools of its own. With a managed identity, the connector writes your identity into OpenCode's global `AGENTS.md`. OpenCode's `session.idle` marks the end of a turn, not of a session, so on a local daemon it records only the reply. Signet does not extract memories during a session. [Dreaming](/pipeline/) writes memory later from completed transcripts.
 
 ## Requirements
 
@@ -62,7 +62,7 @@ Connect also deletes the legacy `~/.config/opencode/memory.mjs` and its config e
 | `chat.message` | [`POST /api/hooks/user-prompt-submit`](/api/sessions-hooks/#post-apihooksuser-prompt-submit) | Records the user turn and fetches recall and the current time |
 | `experimental.chat.system.transform`, `tool.execute.before` | [`POST /api/hooks/notifications`](/api/sessions-hooks/#post-apihooksnotifications) | Fetches unread cross-agent messages |
 | `tool.execute.after` for the `skill` tool | `POST /api/hooks/skill-invocation` | Records the skill use |
-| `experimental.session.compacting` | [`POST /api/hooks/pre-compaction`](/api/sessions-hooks/#post-apihookspre-compaction) | Adds Signet's summary guidelines to the compaction prompt |
+| `experimental.session.compacting` | [`POST /api/hooks/pre-compaction`](/api/sessions-hooks/#post-apihookspre-compaction) | Records a checkpoint. OpenCode compacts with its own prompt |
 | `session.idle` | [`POST /api/hooks/stop`](/api/sessions-hooks/#post-apihooksstop) | Turn boundary. Records the last reply of the turn, once. With a remote daemon, the plugin uploads the transcript to [`session-end`](/api/sessions-hooks/#post-apihookssession-end) instead |
 | `session.compacted` | [`POST /api/hooks/compaction-complete`](/api/sessions-hooks/#post-apihookscompaction-complete) | Sends the summary OpenCode wrote to the session and starts a new recall epoch |
 | `session.deleted` | [`POST /api/hooks/session-end`](/api/sessions-hooks/#post-apihookssession-end) | Final boundary. The daemon queues capture of the turns it already recorded, because OpenCode has deleted the messages by then |

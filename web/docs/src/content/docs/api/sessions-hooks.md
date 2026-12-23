@@ -756,8 +756,9 @@ show as is. A bypassed session adds `bypassed: true`; an internal call adds
 
 ### POST /api/hooks/pre-compaction
 
-Called before context compaction. Returns instructions for the harness's
-compaction prompt. It does not advance the recall context epoch; only
+Called before context compaction. Records a checkpoint and returns summary
+instructions for callers that write their own summary; Signet's integrations do
+not pass them to the harness. It does not advance the recall context epoch; only
 [`compaction-complete`](#post-apihookscompaction-complete) does.
 
 ```json

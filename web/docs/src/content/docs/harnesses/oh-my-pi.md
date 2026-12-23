@@ -8,7 +8,7 @@ The Signet connector for Oh My Pi installs one extension file into Oh My Pi's ex
 - Requests Signet context at session start and recall on each prompt, and returns them as a hidden message.
 - Adds unread agent messages to the same hidden message when you send a prompt.
 - Sends the transcript when a session ends, switches, or branches.
-- Returns Signet's compaction guidance when Oh My Pi compacts a session.
+- Records a checkpoint and saves the summary when Oh My Pi compacts a session.
 
 It adds no commands, no tools, and no direct-message wake. The connector registers no MCP server for Oh My Pi, and it does not write `AGENTS.md` or other identity files into Oh My Pi. The extension sends transcripts and hook events to the daemon; memories come from Dreaming.
 
@@ -56,7 +56,7 @@ Start a new Oh My Pi process after connecting.
 | `input` | Starts the prompt-submit request without delaying input. | [`user-prompt-submit`](/api/sessions-hooks/#post-apihooksuser-prompt-submit) |
 | `before_agent_start` | Waits once for prompt submit, checks for agent messages, then returns one hidden message with any session context, recall, messages, and clock line. | [`notifications`](/api/sessions-hooks/#post-apihooksnotifications) |
 | `agent_end` | Records the last reply of the run. | [`stop`](/api/sessions-hooks/#post-apihooksstop) |
-| `session.compacting` | Reports the compaction and passes Signet's guidelines and summary prompt to the compaction. | [`pre-compaction`](/api/sessions-hooks/#post-apihookspre-compaction) |
+| `session.compacting` | Records a checkpoint. Oh My Pi compacts with its own prompt. | [`pre-compaction`](/api/sessions-hooks/#post-apihookspre-compaction) |
 | `session_compact` | Sends the compaction summary. | [`compaction-complete`](/api/sessions-hooks/#post-apihookscompaction-complete) |
 | `session_switch`, `session_branch` | Ends the previous session with the transcript from its session file, then starts the new one. | [`session-end`](/api/sessions-hooks/#post-apihookssession-end), `session-start` |
 | `session_shutdown` | Ends the current session with its transcript. | `session-end` |

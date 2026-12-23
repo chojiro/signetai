@@ -27,7 +27,7 @@ What the columns mean:
 
 - **Session-start context**: when a session starts, the daemon returns identity, `MEMORY.md`, and ranked memory previews, and the harness adds them to the agent's context. See [Hooks](/hooks/#session-start).
 - **Prompt recall**: on each prompt, the daemon records the turn and adds memories when the prompt names a known person, project, or alias. See [Hooks](/hooks/#prompt-submit).
-- **Transcript capture**: the integration sends the session transcript to the daemon as evidence. Capture writes no memories; Dreaming later derives memory from transcripts. Signet declares no native final event for Codex, Muse Code, and OpenClaw, so their sessions close through Signet's own final reasons or the stale-session sweep. Per-harness boundaries are in [Turn and final boundaries](/hooks/#turn-and-final-boundaries).
+- **Transcript capture**: the integration sends the session transcript to the daemon as evidence. Capture writes no memories; Dreaming later derives memory from transcripts. Codex and Muse Code have no verified native final event, so their sessions close through Signet's own final reasons or the stale-session sweep. Per-harness boundaries are in [Turn and final boundaries](/hooks/#turn-and-final-boundaries).
 - **MCP server**: the connector registers a `signet` MCP server, so the agent can call tools such as `memory_search` and `memory_store`. The tools and per-harness MCP setup are on [MCP](/mcp/).
 - **Identity file**: a file the connector writes into the harness's own config directory. Harnesses without one get identity through session-start context.
 
