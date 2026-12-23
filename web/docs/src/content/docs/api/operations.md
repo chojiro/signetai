@@ -797,12 +797,21 @@ memories with a manual override are excluded.
 | `batchSize` | integer | `memory.pipelineV2.repair.dedupBatchSize` (100) | Most groups to process, 1–500. A dry run with `semanticEnabled` applies it to exact and similar groups separately. |
 | `dryRun` | boolean | `false` | Count without deleting. |
 | `semanticEnabled` | boolean | `false` | Also match by vector similarity. |
+| `cursor` | string | none | Continue a similarity run that stopped early. |
 | `semanticThreshold` | number | `memory.pipelineV2.repair.dedupSemanticThreshold` (0.92) | 0–1. |
 
-A similarity run compares at most the agent's 100 newest embedded memories with
-all of its memories of the same identity. When more remain, `message` says the
-search stopped early and `details.semanticStoppedEarly` is `true`. Running it
-again examines the same newest memories unless the run removed some.
+A similarity run happens only when a request sets `semanticEnabled`; scheduled
+maintenance merges exact duplicates only. Each run takes up to 100 embedded
+memories as starting points, newest first, and stops after about 10 seconds.
+When more remain, `message` says the search stopped early,
+`details.semanticStoppedEarly` is `true`, and `details.cursor` holds a value to
+send as `cursor` in the next request. A dry run behaves the same way. A memory
+rewritten while the run is in progress is left alone. If the database owner is
+unavailable, the request reports `unavailable` and changes nothing.
+
+`cursor` needs `semanticEnabled` and a single agent. With `"scope": "all"`,
+`details.cursors` maps each unfinished agent to its cursor; continue each one
+with its `agentId`.
 
 Returns `RepairResult` plus `clusters`. A `"scope": "all"` result for more than
 one agent has no `clusters`.
