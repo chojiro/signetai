@@ -275,7 +275,7 @@ Field and query names follow the method signatures. The SDK does not translate c
 | `getDocumentChunks(id)` | `GET /api/documents/:id/chunks` |
 | `deleteDocument(id, reason)` | `DELETE /api/documents/:id` |
 
-`source_type` is `text`, `url`, or `file`. `createDocument` returns `{ id, status, deduplicated?, jobId? }`; use `createAndIngestDocument` to wait for ingestion. See [Documents and sources API](/api/documents-sources/).
+`source_type` is `text` or `url`. `createDocument` returns `{ id, status, deduplicated?, jobId? }`; use `createAndIngestDocument` to wait for ingestion. See [Documents and sources API](/api/documents-sources/).
 
 ## Health, status, and sessions
 

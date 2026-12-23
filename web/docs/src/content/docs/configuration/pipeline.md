@@ -97,7 +97,7 @@ Cooldowns and hourly budgets apply to repair requests sent with `x-signet-actor-
 | `documents.chunkOverlap` | `200` | 0–10000 | Characters shared by consecutive chunks |
 | `documents.maxContentBytes` | `10485760` | 1024–104857600 | Largest response body accepted when the worker fetches a URL document |
 
-Keep `chunkOverlap` smaller than `chunkSize`. When it is equal or larger, the worker indexes only the first chunk; the rest of the document is not indexed ([#2333](https://github.com/Signet-AI/signetai/issues/2333)). See [Documents](/documents/) and [Sources](/sources/) for ingest behavior.
+Keep `chunkOverlap` smaller than `chunkSize`; an equal or larger value is replaced with half of `chunkSize`. Documents that were cut to one chunk by an earlier version must be submitted again. See [Documents](/documents/) and [Sources](/sources/) for ingest behavior.
 
 ## Embedding tracker
 

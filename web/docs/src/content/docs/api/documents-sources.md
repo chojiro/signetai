@@ -29,9 +29,9 @@ Queue a document for ingestion.
 
 | Field | Type | Required | Notes |
 |-------|------|----------|-------|
-| `source_type` | string | yes | `text`, `url`, or `file`. |
+| `source_type` | string | yes | `text` or `url`. |
 | `content` | string | for `text` | Full text. |
-| `url` | string | for `url` | Page to fetch. Optional for `file`. |
+| `url` | string | for `url` | Page to fetch. |
 | `title` | string | no | |
 | `content_type` | string | no | |
 | `connector_id` | string | no | |
@@ -39,10 +39,8 @@ Queue a document for ingestion.
 | `project` | string | no | Document project. |
 | `agentId` / `agent_id` | string | no | Target agent. Also read from the `agentId` query parameter or `x-signet-agent-id` header. |
 
-A `file` document is accepted but never read: the worker has no file content
-and the document ends `failed` with `Empty content`
-([#2332](https://github.com/Signet-AI/signetai/issues/2332)). Import files with
-[`POST /api/sources/import`](#post-apisourcesimport) instead.
+`file` is refused with `400`: import files with
+[`POST /api/sources/import`](#post-apisourcesimport) or `signet org import`.
 
 In organization mode, a credential limited to one project writes into that
 project when the request names none. A credential limited to several projects
@@ -57,10 +55,11 @@ outside its list returns `403 project_not_permitted`.
 { "id": "uuid", "status": "queued", "jobId": "memory-job-uuid" }
 ```
 
-When a `url` or `file` request has a URL that matches an existing document in
+When a `url` request has a URL that matches an existing document in
 the same agent, project, and classification that is not `failed` or
-`deleted`, the route can return `200` with the existing document and its
-current status:
+`deleted`, the route returns `200` with the existing document and its
+current status. If that document is unfinished and has no pending or running
+ingest job, the request queues one and returns its `jobId`:
 
 ```json
 { "id": "existing-uuid", "status": "chunking", "deduplicated": true }
@@ -73,7 +72,7 @@ current status:
 | `400` | Invalid JSON, invalid `source_type`, or missing `content`/`url`. |
 | `401` | No authenticated author. |
 | `403` | Agent or project scope refused. |
-| `500` | The request failed. The document can already be stored as `queued` with no ingest job; a retry for the same URL then returns it as `deduplicated`. ([#2470](https://github.com/Signet-AI/signetai/issues/2470)) |
+| `500` | The request failed; neither the document nor its job was stored. |
 
 ### GET /api/documents
 
@@ -693,7 +692,7 @@ can partly succeed. Requires `documents` and an authenticated author.
 **Headers**: `Idempotency-Key` (optional): 1 to 256 characters of
 `A-Z a-z 0-9 . _ : -`. The key applies per file name (and, for non-local
 callers, per agent, user, classification, and duplicate mode). Replaying it
-for the same file with different content returns `409`.
+for the same file with different content fails that file.
 
 **Formats**
 
@@ -732,9 +731,18 @@ for the same file with different content returns `409`.
 
 | `status` | Fields |
 |----------|--------|
-| `imported` | `sourceId`, `format`, `duplicate`, `extraction` |
-| `duplicate` | `sourceId`, and `extraction` when the existing source has a recorded outcome |
-| `failed` | `error` (for example `File is empty`, `Unsupported file format: .xyz`, a size limit, or a `paths` entry the daemon could not resolve) |
+| `imported` | `sourceId`, `format`, `duplicate`, `extraction`, `outcome` |
+| `duplicate` | `sourceId`, `outcome`, and `extraction` when the existing source has a recorded outcome |
+| `failed` | `outcome`, and `error` (for example `File is empty`, `Unsupported file format: .xyz`, a size limit, a `paths` entry the daemon could not resolve, or an `Idempotency-Key` conflict) |
+
+`outcome` is one of:
+
+| `outcome` | Meaning |
+|-----------|---------|
+| `imported` | The file was imported. |
+| `already_imported` | The same content already exists. |
+| `rejected` | Sending the same file again cannot succeed. |
+| `retry` | A temporary failure; send the file again. |
 
 `extraction.documentEntityId` is the source-document entity the import linked,
 or `null`. Imports do not create aspects or claims directly.
@@ -745,7 +753,7 @@ or `null`. Imports do not create aspects or claims directly.
 |--------|------|
 | `400` | Not a multipart form, no files, a `.jsonl` file, a non-loopback `paths` request, a private workspace path, an invalid `Idempotency-Key`, or an invalid `classificationId`. |
 | `403` | Agent scope refused, no author, or `paths` without `admin`. |
-| `409` | `Idempotency-Key` replayed with different content. Files processed earlier in the request stay imported, but the response carries only `error`. ([#2471](https://github.com/Signet-AI/signetai/issues/2471)) |
+| `409` | The request had one file and its `Idempotency-Key` was replayed with different content. With several files, the conflicting file is `failed` in a `207` response. |
 | `413` | More than 25 files, or the batch exceeds 100 MiB. |
 
 ## Durable transcript imports
@@ -1028,9 +1036,13 @@ Return the job's record counts by outcome.
 ### GET /api/sources/imports/export/transcripts
 
 Export the agent's stored conversations, one record at a time, in the
-`signet-export` shape. A conversation whose stored text has no recognizable
-messages exports with `messages: []`, which transcript imports reject.
-([#2472](https://github.com/Signet-AI/signetai/issues/2472))
+`signet-export` shape. A conversation whose stored text has no role markers
+exports as one message with role `unknown`.
+
+A conversation that transcript imports cannot accept (no messages, for example
+after `messagesOnly`, or over the record limits) is not written. When any were
+skipped, the output ends with `{ "kind": "summary", "skipped": 2 }` (the last
+array element with `json=true`). Imports ignore that line.
 
 **Query parameters**
 

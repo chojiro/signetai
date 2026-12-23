@@ -76,14 +76,18 @@ remove the file from `files/`. Keep your own copy elsewhere.
 - The inbox turns on the first time the daemon finds nothing in it to import.
   Files that were there before that are not imported. Move them out, wait a few
   seconds, then move them back.
-- If you drop a file that was already imported, with the same name and content,
-  it stays in `files/` and is not imported again.
+- If you drop a copy of an already imported file, with the same name and
+  content, Signet removes it after checking that the retained original matches.
+  If the original is missing or differs, the copy stays in `files/`.
 - Each file can be up to 25 MiB.
 - Names that start with `.` or end in `.part`, `.tmp`, or `.crdownload` are
   ignored.
-- A file that fails to import stays in `files/`, and the daemon tries it again.
-- A folder, an empty file, or a file over 25 MiB stops the files listed after
-  it from importing ([#2574](https://github.com/Signet-AI/signetai/issues/2574)). Remove it to continue.
+- A folder, an empty file, an oversized or unreadable file, or an unsupported
+  format is rejected. It stays in `files/`, the daemon log names it and the
+  reason, and the other files still import. It is read again only after it
+  changes or the daemon restarts.
+- A file that fails for a temporary reason stays in `files/`, and the daemon
+  tries it again.
 
 Documents you upload in the dashboard do not pass through `files/`. For all
 import and source workflows, see

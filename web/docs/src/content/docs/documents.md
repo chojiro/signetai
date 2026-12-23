@@ -7,7 +7,7 @@ The documents API ingests text and web pages in the background. A document is st
 
 ## Submit a document
 
-`POST /api/documents` takes a `source_type`. Use `text` with `content`, or `url` with `url`; the worker fetches the URL. The API also accepts `file`, but the worker never reads a file or fetches its `url`, and ignores any `content`: a `file` document always fails with "Empty content" ([#2332](https://github.com/Signet-AI/signetai/issues/2332)).
+`POST /api/documents` takes a `source_type`. Use `text` with `content`, or `url` with `url`; the worker fetches the URL. Local files are not accepted here; use [file imports](/getting-started/connect-sources/#import-local-documents).
 
 A successful new request returns `201 Created` after the document and its queued job have been recorded:
 
@@ -46,7 +46,7 @@ The worker splits content by characters with overlap. Whitespace-only chunks are
 | Worker interval | 10,000 ms | 1,000–300,000 ms |
 | Maximum fetched URL size | 10 MiB | 1 KiB–100 MiB |
 
-Keep the overlap smaller than the chunk size. If `chunkOverlap` is equal to or larger than `chunkSize`, the worker keeps only the first chunk of a long document and drops the rest ([#2333](https://github.com/Signet-AI/signetai/issues/2333)). The maximum size applies to fetched URLs only; `text` content is not checked against it.
+Keep the overlap smaller than the chunk size. An overlap equal to or larger than `chunkSize` is replaced with half the chunk size. The maximum size applies to fetched URLs only; `text` content is not checked against it.
 
 Identical chunk content can be shared by more than one document in the same scope. The relationship is represented by multiple document-to-memory links, not by duplicating a memory record.
 
