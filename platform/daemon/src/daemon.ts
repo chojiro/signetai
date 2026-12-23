@@ -13,7 +13,7 @@ import { stopPiAgentWorkers } from "./inference/providers/pi-agent-client";
 
 import "./http/server/bun-socket-polyfill";
 import { createHash, randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
 import { opendir, readFile as readFileAsync, stat as statAsync, unlink as unlinkAsync } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve, sep } from "node:path";
@@ -167,7 +167,8 @@ import {
 import { cancelRemoteAccess, teardownRemoteExposure } from "./http/server/remote-access";
 import { syncAgentWorkspaces } from "./harness/identity/sync";
 import { DbOwnedImportAdmissionLedger } from "./sources/imports/admission-ledger";
-import { admitImport } from "./sources/imports/inbox";
+import { admitImport, documentOutcome } from "./sources/imports/inbox";
+import { createManualInboxAdmission } from "./sources/imports/manual-inbox-admission";
 import {
 	MIGRATION_VERIFY_FAILED_STATUS,
 	MIGRATION_VERIFY_PARKED_STATUS,
@@ -191,11 +192,7 @@ import {
 } from "./runtime/service/lifecycle";
 import { closeInferenceProviderResolver, initInferenceProviderResolver } from "./inference/router/llm";
 import { logger } from "./runtime/logging/logger";
-import {
-	type ManualInboxAdmission,
-	type ManualInboxWorkerHandle,
-	startManualInboxWorker,
-} from "./sources/imports/manual-inbox-worker";
+import { type ManualInboxWorkerHandle, startManualInboxWorker } from "./sources/imports/manual-inbox-worker";
 import { mountMcpRoute } from "./http/mcp";
 import {
 	graphWriteCaps,
@@ -3155,47 +3152,10 @@ async function main() {
 			const agentId = resolveDaemonAgentId();
 			const layout = resolveWorkspaceLayout(AGENTS_DIR);
 			const importLedger = new DbOwnedImportAdmissionLedger(getDbAccessor(), { agentId });
-			const enabledMarker = join(layout.imports, ".manual-inbox-enabled");
-			const manualInboxAdmission: ManualInboxAdmission = {
-				isEnabled: async () => existsSync(enabledMarker),
-				enable: async () => {
-					mkdirSync(layout.imports, { recursive: true });
-					const tmp = `${enabledMarker}.tmp-${process.pid}`;
-					writeFileSync(tmp, "enabled\n", { mode: 0o600 });
-					renameSync(tmp, enabledMarker);
-				},
-				claim: async ({ key, fileName, bytes }) => {
-					const row = await importLedger.find(key);
-					if (row?.status === "imported" || row?.status === "duplicate") return null;
-					if (row?.status === "processing" && row.sourceId) return { ...row, status: "imported" };
-					const admitted =
-						row ??
-						(await admitImport({
-							root: AGENTS_DIR,
-							layout,
-							fileName,
-							bytes,
-							idempotencyKey: key,
-							ledger: importLedger,
-						}));
-					await importLedger.lease(key);
-					const retainedBytes = new Uint8Array(await Bun.file(admitted.originalPath).arrayBuffer());
-					return { key, fileName, originalPath: admitted.originalPath, bytes: retainedBytes, status: "processing" };
-				},
-				record: async (row) => {
-					await importLedger.transition(row.key, "processing", row.status, row.error, { sourceId: row.sourceId });
-				},
-				recordPublication: async (row) => {
-					await importLedger.recordPublication(row);
-				},
-				reconcile: async () => {
-					await importLedger.recoverExpiredLeases();
-				},
-			};
 			manualInboxWorkerHandle = startManualInboxWorker({
 				root: AGENTS_DIR,
 				inboxPath: layout.files,
-				admission: manualInboxAdmission,
+				admission: createManualInboxAdmission({ root: AGENTS_DIR, layout, ledger: importLedger }),
 				dispatchDocument: async (row) => {
 					if (!row.bytes) throw new Error("managed import original is unavailable");
 					const result = await importDocument({
@@ -3205,8 +3165,7 @@ async function main() {
 						agentId,
 						workspaceRoot: layout.root,
 					});
-					if (result.status.status === "failed") throw new Error(result.status.error);
-					return { status: result.status.status, sourceId: result.status.sourceId };
+					return documentOutcome(result.status);
 				},
 				dispatchTranscript: async (row) => {
 					if (!row.bytes) throw new Error("managed transcript original is unavailable");
@@ -3217,7 +3176,7 @@ async function main() {
 						bytes: row.bytes,
 						workspaceRoot: layout.root,
 					});
-					return { status: "imported", sourceId: staged.sourceId };
+					return { outcome: "imported", sourceId: staged.sourceId };
 				},
 			});
 		}
