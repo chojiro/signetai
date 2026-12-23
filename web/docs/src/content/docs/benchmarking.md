@@ -162,8 +162,7 @@ user's memory takes:
 - Each benchmark session is sent to
   [`POST /api/hooks/session-end`](/api/sessions-hooks/#post-apihookssession-end)
   with `reason: "session_shutdown"` and an inline transcript. A session-end
-  without a boundary reason is treated as a turn and captures nothing
-  ([#2014](https://github.com/Signet-AI/signetai/issues/2014)).
+  without a boundary reason is treated as a turn and captures nothing.
 - Each haystack gets its own agent, `memorybench-<container tag>`, so one
   question's evidence cannot answer another question. The container tag is the
   question id plus the data-source run id. BEAM questions from one

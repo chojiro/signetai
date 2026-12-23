@@ -3,7 +3,7 @@ title: "Claude Code"
 description: "Connect Signet to Claude Code with command hooks in ~/.claude/settings.json and an MCP server in ~/.claude.json."
 ---
 
-The Claude Code connector installs command hooks and an MCP server. Each Claude Code session then gets Signet identity and memory context at session start, recall on each prompt, unread messages from other agents before tool calls, summary instructions before compaction, and a wake-up when another agent sends it a direct message while it is idle. The hooks record each prompt and each turn's final reply. On a local daemon, session end does not capture the Claude Code transcript file ([#2014](https://github.com/Signet-AI/signetai/issues/2014)). MCP tools let the agent search and save memory when it decides to.
+The Claude Code connector installs command hooks and an MCP server. Each Claude Code session then gets Signet identity and memory context at session start, recall on each prompt, unread messages from other agents before tool calls, summary instructions before compaction, and a wake-up when another agent sends it a direct message while it is idle. The hooks record each prompt and each turn's final reply. Session end queues capture of the Claude Code transcript file. MCP tools let the agent search and save memory when it decides to.
 
 The hooks capture transcripts and send events. They do not write memories. [Dreaming](/pipeline/) reads captured transcripts later and decides what becomes memory.
 
@@ -80,7 +80,7 @@ The connector writes a stdio server to `~/.claude.json`, where Claude Code reads
 | `PreToolUse` | [`POST /api/hooks/notifications`](/api/sessions-hooks/#post-apihooksnotifications) | Adds unread messages from other agents as context. |
 | `PreCompact` | [`POST /api/hooks/pre-compaction`](/api/sessions-hooks/#post-apihookspre-compaction) | Prints summary instructions, which Claude Code adds to its compaction instructions. |
 | `Stop` | [`POST /api/hooks/stop`](/api/sessions-hooks/#post-apihooksstop) | Records the turn's final reply from `last_assistant_message`. Prints nothing. |
-| `SessionEnd` | [`POST /api/hooks/session-end`](/api/sessions-hooks/#post-apihookssession-end) | Ends the session. On a local daemon it returns `"queued": false` and does not capture the transcript file named in `transcript_path` ([#2014](https://github.com/Signet-AI/signetai/issues/2014)). With a remote daemon, the transcript is uploaded and queued for capture. |
+| `SessionEnd` | [`POST /api/hooks/session-end`](/api/sessions-hooks/#post-apihookssession-end) | Ends the session and queues capture of the transcript file named in `transcript_path`. With a remote daemon, the transcript is uploaded first. After `/clear`, a local daemon resets the session and captures nothing. |
 | `SessionStart`, `Stop` (wake hooks) | [`POST /api/cross-agent/wake`](/api/sessions-hooks/#post-apicross-agentwake) | Waits for a direct message. When one arrives, the hook exits with code 2 and Claude Code passes the message to the model. |
 
 `Stop` is a turn boundary and `SessionEnd` is a final boundary; see [Turn and final boundaries](/hooks/#turn-and-final-boundaries). Wake limits are in [Direct-message wake](/hooks/#direct-message-wake).
