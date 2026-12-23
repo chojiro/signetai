@@ -1,4 +1,4 @@
-import { attempt } from "./attempt";
+import { attempt, attemptAsync } from "./attempt";
 import { resolveSignetDaemonUrl } from "./daemon-url";
 import { constants } from "node:fs";
 import {
@@ -6,6 +6,7 @@ import {
 	mkdir,
 	open,
 	readdir,
+	realpath,
 	rename as renameNative,
 	rm as rmNative,
 	stat,
@@ -13,7 +14,7 @@ import {
 	type FileHandle,
 } from "node:fs/promises";
 import { createHash, randomUUID } from "node:crypto";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { homedir } from "node:os";
 import { UnsafeAclError, windowsAcl, invalidatePrivate, rememberDirectoryMutation } from "./private-state/windows-acl";
 import { parseOwner, ownerAlive, processOwner, processStart, type ProcessOwner } from "./private-state/process-owner";
@@ -208,13 +209,17 @@ export async function readPrivate(path: string, maxBytes = 1024 * 1024, allowSym
 		await handle.close();
 	}
 }
-export async function atomicPrivateWrite(path: string, value: string, durable = true): Promise<void> {
-	await privateDirectory(dirname(path));
+async function replaceFile(
+	path: string,
+	value: string,
+	durable: boolean,
+	protectTemporary: (temporary: string) => Promise<void>,
+): Promise<void> {
 	const temporary = `${path}.${randomUUID()}.tmp`;
 	const handle = await open(temporary, "wx", 0o600);
 	try {
 		await rememberDirectoryMutation(dirname(path));
-		await protect(temporary, false);
+		await protectTemporary(temporary);
 		await handle.writeFile(value, "utf8");
 		if (durable) await handle.sync();
 		await handle.close();
@@ -224,6 +229,17 @@ export async function atomicPrivateWrite(path: string, value: string, durable = 
 		await handle.close();
 		await rm(temporary, { force: true }, false);
 	}
+}
+
+export async function atomicPrivateWrite(path: string, value: string, durable = true): Promise<void> {
+	await privateDirectory(dirname(path));
+	await replaceFile(path, value, durable, (temporary) => protect(temporary, false));
+}
+
+export async function atomicFileWrite(path: string, value: string, mode?: number): Promise<void> {
+	const target = (await attemptAsync(() => realpath(path))) ?? join(await realpath(dirname(path)), basename(path));
+	const current = await attemptAsync(() => stat(target));
+	await replaceFile(target, value, true, (temporary) => chmod(temporary, mode ?? (current?.mode ?? 0o600) & 0o777));
 }
 
 export class PrivateFileError extends Error {}
