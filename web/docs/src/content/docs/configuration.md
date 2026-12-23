@@ -31,11 +31,11 @@ The daemon validates the file at startup and on every change:
 - Out-of-range numbers under `memory.pipelineV2` and `memory.dreaming` are clamped. Most values of the wrong type use the default. See [Pipeline configuration](/configuration/pipeline/).
 - Unknown keys are ignored. Keys that Signet used to accept but no longer reads (for example `memory.pipelineV2.claudeCode`, `significance`, `modelRegistry`, `extraction.minConfidence`, `autonomous.allowUpdateDelete`, and `hooks.sessionStart.recencyBias`) log one warning naming the key.
 
-At startup, an invalid file stops the daemon with the error. While the daemon runs, it serves configuration from the last valid snapshot of the file. A live change that fails validation is logged as `Rejected runtime config change; keeping the last valid configuration`; recall, remember, the hooks, and inference routing keep using the previous valid configuration, and `GET /health` reports `status: degraded` with `config.valid: false` and the error until the file is valid again. Saving a valid file swaps in the new snapshot and clears the degraded state.
+At startup, an invalid file stops the daemon with the error. An invalid `inference` section alone does not: the daemon starts, inference requests fail, and `GET /health` reports the problem. While the daemon runs, it serves configuration from the last valid snapshot of the file. A live change that fails validation is logged as `Rejected runtime config change; keeping the last valid configuration`; recall, remember, the hooks, and inference routing keep using the previous valid configuration, and `GET /health` reports `status: degraded` with `config.valid: false` and the error until the file is valid again. Saving a valid file swaps in the new snapshot and clears the degraded state.
 
 ## When changes apply
 
-The daemon watches `agent.yaml`. When the file changes and passes validation, it:
+The daemon watches `agent.yaml`, and applies a save made through the dashboard or `POST /api/config` before it answers. When the file changes and passes validation, it:
 
 - replaces the configuration snapshot that request-time reads use
 - reloads `auth`

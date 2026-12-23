@@ -462,8 +462,14 @@ Writes one workspace file. Requires `admin`.
 
 **Response**: `{ "success": true }`
 
-Saving `agent.yaml` or `config.yaml` also validates the memory pipeline config
-in `content`. The name match ignores letter case, but the `.yaml` extension
+Saving `agent.yaml` replaces the file atomically and applies it before the
+response: the next request uses the new configuration, inference routing, auth
+settings, and telemetry setting. If the daemon saved the file but could not
+apply part of it, the response also has `warnings`, a list of messages.
+
+Saving `agent.yaml` or `config.yaml` first validates all of `content` as a
+Signet configuration, including the inference section. An invalid configuration
+gets `400` with the problem in `error`, and the file is not changed. The name match ignores letter case, but the `.yaml` extension
 must be lowercase. A save of the file the daemon actually reads (`agent.yaml`,
 or a name that is the same file on a case-insensitive file system) must not
 change `memory.pipelineV2.paused`. Saving any other file name is not checked
@@ -480,7 +486,7 @@ but gets `403` for `agent.yaml` and `config.yaml`, even though
 
 | Status | When |
 |---|---|
-| `400` | `file` or `content` is missing or not a string, the file name or extension is invalid, or `agent.yaml` or `config.yaml` has an invalid pipeline config. |
+| `400` | `file` or `content` is missing or not a string, the file name or extension is invalid, or the `agent.yaml` or `config.yaml` content is not a valid configuration. |
 | `403` | The credential lacks `admin`. |
 | `409` | The save would change `memory.pipelineV2.paused`. |
 | `413` | `Content-Length` or `content` exceeds 1,048,576. |
