@@ -35,6 +35,7 @@ import {
 import type { EmbeddingConfig } from "../../../config/memory-config";
 import { hashNormalizedBody } from "../../lifecycle/artifact-body";
 import { purgeSourceItems } from "../../lifecycle/item-purge";
+import { sourceSyncStateStatements } from "../../lifecycle/purge-tx";
 import { softDeleteArtifactRowsForPath } from "../../lifecycle/memory-lineage";
 import {
 	type SourceEmbeddingFetch,
@@ -1236,6 +1237,12 @@ export async function purgeNativeMemorySourceArtifacts(source: NativeMemorySourc
 				   AND source_kind IN (${source.files.map(() => "?").join(", ")})`,
 				params,
 			),
+			...sourceSyncStateStatements({
+				agentId,
+				harness: source.harness,
+				root: normalizedRoot(source.root),
+				syncKey: nativeSourceSyncKey(source),
+			}),
 		],
 		{ operation: "sources.artifacts.purge", lane: "write", workloadClass: "maintenance", estimatedWorkUnits: 4 },
 	);
