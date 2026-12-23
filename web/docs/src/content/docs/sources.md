@@ -62,7 +62,7 @@ signet sources add notion --token-ref NOTION_TOKEN --max-pages 2000
 
 Create an internal integration in Notion, store its token as a Signet secret, and share the pages you want indexed with the integration. Signet indexes what the integration can read, up to `--max-pages` pages per sync (default 500, maximum 10,000), most recently edited first. Database entries are indexed with their properties above the page body. Raw `ntn_` or `secret_` tokens are rejected in source settings.
 
-Notion sources have no sync schedule; see [Updates](#updates). On each sync:
+Notion sources resync about every five minutes; see [Updates](#updates). On each sync:
 
 - An unchanged page is skipped. Signet treats Notion edit times as minute-precise, so it refetches a page edited in the same minute as the last fetch, and refetches when the rendered title or properties changed without an edit (formulas, rollups, person names).
 - Pages that stop appearing are removed after a complete listing. Signet looks up a missing page before removing it, up to 200 lookups per sync, so a page edited mid-listing isn't dropped; it is removed when Notion reports it gone (`404` or trashed). When `--max-pages` cuts the listing short, pages well outside that window are removed without a lookup, and pages near its edge are removed if the lookup shows they still fall outside it. Unconfirmed removals are kept and reported. A removed page keeps a tombstone row for provenance; its text and search entry are deleted.
@@ -147,24 +147,27 @@ A snapshot exports a source's artifacts with their provenance so you can back up
 When Signet looks for changes depends on the source:
 
 - **Obsidian vaults and harness memory files** are scanned about every 10 seconds while the daemon runs, starting about 30 seconds after startup. The scan also picks up vaults you add with the CLI.
-- **GitHub, Notion, web, and Discord sources** sync when you add them, change their settings, or re-index them. They have no schedule ([#2192](https://github.com/Signet-AI/signetai/issues/2192)).
-- **Discord gateway tail** receives events while its index job runs. The job ends if Discord closes the connection with an error that can't be retried, and it does not resume after a daemon restart ([#2551](https://github.com/Signet-AI/signetai/issues/2551)). Re-index the source to start it again. A running job keeps its old settings; to apply new ones, restart the daemon, then re-index.
+- **Notion sources** resync about every five minutes. While a sync keeps failing, Signet waits longer between attempts, up to an hour.
+- **GitHub, web, and other Discord sources** sync when you add them, change their settings, or re-index them. They have no schedule.
+- **Discord gateway tail** receives events while its index job runs, and reconnects when the daemon starts. The job ends if Discord closes the connection with an error that can't be retried; fix the cause, then re-index the source to start it again.
 
-Re-index a source from its row on the dashboard or with [`POST /api/sources/:sourceId/reindex`](/api/documents-sources/#post-apisourcessourceidreindex). To change its settings, use [`PATCH /api/sources/:sourceId`](/api/documents-sources/#patch-apisourcessourceid). A request made while an index job is queued or running returns that job and does not start another; re-index again after it finishes.
+Settings saved while the daemon is down are indexed the next time it starts.
+
+Re-index a source from its row on the dashboard or with [`POST /api/sources/:sourceId/reindex`](/api/documents-sources/#post-apisourcessourceidreindex). To change its settings, use [`PATCH /api/sources/:sourceId`](/api/documents-sources/#patch-apisourcessourceid). A request made while an index job with the same settings is queued or running returns that job and does not start another. New settings replace the running job.
 
 What a sync does:
 
 - Unchanged files are not reprocessed.
 - When a file changes, claims that cite it stay. An active claim written by Dreaming is flagged for review if the file no longer contains the text it quotes.
-- When a sync confirms that a GitHub item, Notion page, or harness memory file is gone, Signet deletes its text and search entry and keeps a tombstone row for provenance. A sync with errors can leave removed items in place until a later sync succeeds.
-- A file deleted from an Obsidian vault is not removed from Signet. Its text, search entry, and chunks stay, and recall can still return it ([#2552](https://github.com/Signet-AI/signetai/issues/2552)). A renamed file is indexed under its new path and the old entry stays too. To clear deleted files, remove the source and add it again.
+- When a sync confirms that an item is gone, such as a deleted or renamed vault note, a GitHub item, a Notion page, a Discord message, or a harness memory file, Signet deletes its text, search entry, and chunks and keeps an empty tombstone row for provenance. A renamed note is indexed under its new path.
+- Only a complete sync removes items. If a vault is unmounted or empty, a folder or note can't be read, or a scan was interrupted, everything stays until a later complete scan.
 
 ## Health
 
 `GET /api/sources/:sourceId/health` returns detailed diagnostics: artifact and chunk counts, the latest artifact and checkpoint times, failures, partial and stale checkpoints, tombstones, and orphan chunks. Import sources also report how many imported conversations they own. The source row on the dashboard shows the counts, the last index time, and one summary of the most important problem. The status is one of:
 
 - `healthy`: content was found and nothing below applies.
-- `degraded`: there are recorded fetch failures, partial or stale checkpoints, tombstones, or orphan chunks. One removed item is enough, and re-indexing does not clear its tombstone while the item stays gone ([#2550](https://github.com/Signet-AI/signetai/issues/2550)).
+- `degraded`: there are recorded fetch failures, partial or stale checkpoints, orphan chunks, or removed items whose text is still stored. Empty tombstones are normal. Re-indexing clears leftover text.
 - `unhealthy`: the operating system denied access to the folder.
 - `empty`: every count was read and found nothing.
 - `unknown`: a check failed, or a count could not be read and no other count found content. `error` says what failed, and some values can be missing or placeholders.
@@ -179,21 +182,19 @@ When recall, Dreaming, or another prompt-facing path uses source content, detect
 signet sources remove obsidian:...
 ```
 
-`disconnect` is an alias. Removal cancels any running index job, purges Signet's artifacts, graph rows, chunks, and embeddings for the source, then deletes its settings. Source files are never touched.
+`disconnect` is an alias. Removal cancels any running scan or index job, waits for it to stop, purges Signet's artifacts, graph rows, chunks, and embeddings for the source, then deletes its settings. Source files are never touched.
 
 The daemon answers with a `removal` field:
 
 - `removed` (`200`): removal finished.
-- `cleanup_pending` (`200`, also `cleanupPending: true`): the settings are gone, and the daemon finishes cleanup in the background or at its next start.
+- `cleanup_pending` (`200`, also `cleanupPending: true`): the settings are gone, but a scan did not stop in time or a cleanup marker remains. The daemon finishes cleanup in the background or at its next start.
 - `pending` (`202`, also `pending: true`): a cleanup step failed. The source is hidden and stays marked for deletion. Run `remove` again or restart the daemon to retry.
 
 A `409` means another change to the source, such as an update, a snapshot import, or a removal, is in progress. Try again later.
 
 The CLI and the dashboard both say when a removal is still in progress. When the daemon answers with an error or doesn't answer in time, the CLI reports it, exits `1`, and does not edit the settings itself. After a timeout the daemon may still finish the removal, so check `signet sources list` before you retry.
 
-An Obsidian vault removed during a scan can keep being indexed ([#2298](https://github.com/Signet-AI/signetai/issues/2298)).
-
-Start the daemon before you remove a source. Only when the daemon can't be reached at all does the CLI remove the settings itself, and it leaves the indexed rows in the database. The CLI then suggests running `remove` again with the daemon up, but that fails with `Source not found` because the settings are gone ([#2553](https://github.com/Signet-AI/signetai/issues/2553)). For a connected source, add it again with the same settings (its ID comes from them), then remove it with the daemon running.
+Start the daemon before you remove a source. When the daemon can't be reached, the CLI exits `1` and leaves the settings and indexed data unchanged.
 
 ## Permissions
 

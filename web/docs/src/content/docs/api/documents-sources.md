@@ -217,8 +217,9 @@ or update a source and queue an index job. They return `202`:
 ```
 
 `created` is `false` when an existing source with the same ID was updated.
-When an index job for the source is already queued or running, `job` is that
-job. The source ID is derived from the request, so posting the same root,
+When an index job with the same settings is already queued or running, `job` is
+that job. New settings cancel a running job, and `job` is its replacement. The
+source ID is derived from the request, so posting the same root,
 guild set, repo set, `tokenRef`, or URL again updates the existing source.
 Updates merge with the stored settings first and then validate the result, the
 same way for every kind: omitted fields keep their stored values.
@@ -275,6 +276,7 @@ Sources being deleted are omitted. In organization mode, `indexJob` is always
 |-------|-------|
 | `status` | `queued`, `running`, `complete`, `paused`, or `error`. |
 | `queuedAt`, `startedAt`, `finishedAt` | ISO timestamps. |
+| `lastRunAt` | When the source was last synced or scanned. A scheduled run that changes nothing updates this field and leaves the rest of the job as it was. |
 | `scanned`, `total`, `indexed`, `currentPath` | Progress. |
 | `statusMessage` | For example `embeddings pending - provider down` while embeddings wait for the provider. |
 | `partial`, `pauseReason`, `resumeFrontier` | Set on a `paused` job: a partial scan stopped because the embedding provider is unavailable (`pauseReason: "provider_unavailable"`). `resumeFrontier` is the file path the next scan resumes from, or `null`. A paused scan does not update `lastIndexedAt`. |
@@ -298,7 +300,7 @@ Return one source, its stats, and its health diagnostics.
     "chunkCoverage": 0.6,
     "failures": { "total": 1, "recoverable": 1 },
     "checkpoints": { "total": 20, "partial": 1, "stale": 0 },
-    "purge": { "deletedArtifacts": 0, "orphanChunks": 0 },
+    "purge": { "deletedArtifacts": 0, "retainedArtifacts": 0, "orphanChunks": 0 },
     "semantic": {
       "entities": 12,
       "aspects": 3,
@@ -319,7 +321,7 @@ matching row applies:
 | `health.status` | When |
 |-----------------|------|
 | `unhealthy` | `permission.status` is `denied`. |
-| `degraded` | Source failures, partial or stale Discord checkpoints, tombstones (`purge.deletedArtifacts`), or orphan chunks. Re-indexing does not clear the tombstone of an item that stays gone ([#2550](https://github.com/Signet-AI/signetai/issues/2550)). |
+| `degraded` | Source failures, partial or stale Discord checkpoints, removed items whose text is still stored (`purge.retainedArtifacts`), or orphan chunks. |
 | `healthy` | An evidence count found artifacts, chunks, or imported conversations. |
 | `unknown` | An evidence count could not be read and no other count found anything. |
 | `empty` | Every evidence count was read and found nothing: no artifacts, no chunks, and for `import` sources no imported conversations. |
