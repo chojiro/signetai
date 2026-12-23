@@ -53,7 +53,7 @@ Start a new Pi process after connecting so it loads the extension.
 | `input` | Starts the prompt-submit request without delaying input. | [`user-prompt-submit`](/api/sessions-hooks/#post-apihooksuser-prompt-submit) |
 | `before_agent_start` | Waits once for prompt submit, then returns one hidden message with any session context, recall, and clock line. | None |
 | `context` | Checks for agent messages when no recall is waiting and queues them for the next prompt. | [`notifications`](/api/sessions-hooks/#post-apihooksnotifications) |
-| `agent_end` | Records the last reply of the run. | [`stop`](/api/sessions-hooks/#post-apihooksstop) |
+| `agent_end` | Records everything the assistant wrote since your last message. | [`stop`](/api/sessions-hooks/#post-apihooksstop) |
 | `session_before_compact` | Removes Signet's hidden messages from the text Pi summarizes, then reports the compaction. | [`pre-compaction`](/api/sessions-hooks/#post-apihookspre-compaction) |
 | `session_compact` | Sends the compaction summary and requests fresh session context. | [`compaction-complete`](/api/sessions-hooks/#post-apihookscompaction-complete), `session-start` |
 | `session_before_switch`, `session_before_fork` | Ends the previous session with its transcript. | [`session-end`](/api/sessions-hooks/#post-apihookssession-end) |

@@ -63,7 +63,7 @@ Connect also deletes the legacy `~/.config/opencode/memory.mjs` and its config e
 | `experimental.chat.system.transform`, `tool.execute.before` | [`POST /api/hooks/notifications`](/api/sessions-hooks/#post-apihooksnotifications) | Fetches unread cross-agent messages |
 | `tool.execute.after` for the `skill` tool | `POST /api/hooks/skill-invocation` | Records the skill use |
 | `experimental.session.compacting` | [`POST /api/hooks/pre-compaction`](/api/sessions-hooks/#post-apihookspre-compaction) | Records a checkpoint. OpenCode compacts with its own prompt |
-| `session.idle` | [`POST /api/hooks/stop`](/api/sessions-hooks/#post-apihooksstop) | Turn boundary. Records the last reply of the turn, once. With a remote daemon, the plugin uploads the transcript to [`session-end`](/api/sessions-hooks/#post-apihookssession-end) instead |
+| `session.idle` | [`POST /api/hooks/stop`](/api/sessions-hooks/#post-apihooksstop) | Turn boundary. Records everything the assistant wrote since your last message. The plugin sends it again at the next idle event until the daemon accepts it. With a remote daemon, the plugin uploads the transcript to [`session-end`](/api/sessions-hooks/#post-apihookssession-end) instead |
 | `session.compacted` | [`POST /api/hooks/compaction-complete`](/api/sessions-hooks/#post-apihookscompaction-complete) | Sends the summary OpenCode wrote to the session and starts a new recall epoch |
 | `session.deleted` | [`POST /api/hooks/session-end`](/api/sessions-hooks/#post-apihookssession-end) | Final boundary. The daemon queues capture of the turns it already recorded, because OpenCode has deleted the messages by then |
 
@@ -76,7 +76,7 @@ How the context reaches the model:
 Limits:
 
 - **`session.idle` is not a session end.** It fires when OpenCode finishes responding. See [Turn and final boundaries](/hooks/#turn-and-final-boundaries).
-- **Only the last reply of a turn is recorded on a local daemon.** Text the model writes before a tool call is not. Sessions you never delete close through the daemon's stale-session sweep.
+- **Sessions you never delete stay open.** They close through the daemon's stale-session sweep.
 
 ## Plugin tools
 

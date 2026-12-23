@@ -143,7 +143,7 @@ Every integration that has lifecycle hooks follows one contract:
 
 - "None" under "Session closes at" means the harness has no verified exit event. On a local connection, its turn ends reach the daemon as session-end calls. The other integrations report only the reply at a turn end, so the later exit still closes the session.
 - `clockContext` is the current date and time. The integration delivers it with each prompt, outside the memory context.
-- "Turn end" means each reply reaches the live transcript when its turn finishes. Kimi's hooks name neither a reply nor a transcript file, so Signet records only the prompts.
+- "Turn end" means each reply reaches the live transcript when its turn finishes. OpenCode, OpenClaw, Pi, Oh My Pi, and Hermes Agent send all the text the assistant wrote since your last message, including text before a tool call. Claude Code, Codex, and Muse Code give their hooks only the final message; Claude Code's transcript adds the rest when the session closes. Kimi's hooks name neither a reply nor a transcript file, so Signet records only the prompts.
 - "None" in the last column means the harness, or the hooks its connector installs, does not hand Signet the summary. Signet then saves no summary and does not start a new recall epoch.
 
 When a connector targets a remote instance, it reads the transcript file on your machine and uploads the bytes; the instance never reads a path on your machine. Later turns upload only the new bytes, and an interrupted upload resumes instead of duplicating evidence. See [Remote harness connectors](/remote-connectors/).
