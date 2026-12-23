@@ -446,7 +446,7 @@ Unless noted, gated actions return `RepairResult`:
 | re-embed, resync-vec | `reembedCooldownMs` (300 s) | `reembedHourlyBudget` (10) |
 | re-embed-migration | none | `reembedHourlyBudget` (10) |
 | deduplicate | `dedupCooldownMs` (600 s) | `dedupHourlyBudget` (3) |
-| prune-chunk-groups | 60 s | 5 |
+| prune-chunk-groups, background-sessions | 60 s | 5 |
 | prune-singleton-entities, prune-generic-entities | 60 s | 10 |
 
 **Request bodies.** Routes that take a JSON body check it against Signet's
@@ -892,6 +892,19 @@ Read `details.complete`, not `outcome`, to tell whether the scan is finished.
 `remaining: 0`, and no `reason`. A live run that stops with `pressure` or
 `cancelled` deletes nothing, returns `outcome.status: "partial"`, and returns
 the cursor it was given, so resuming re-inspects the unapplied candidates.
+
+### POST /api/repair/background-sessions
+
+Purge one agent's captured sessions that came from Signet's own background
+agent runs, recognized by their working directory. It uses the same purge as a
+hard transcript delete. Your own sessions, including ones started through an
+agent SDK, are never matched.
+
+**Request body** (optional): `agentId`, `batchSize` (1–500, default 50),
+`dryRun` (default `true`; send `false` to purge). A dry run returns up to
+`batchSize` matching session keys in `preview` and the full count in
+`totalMatching`. A live run stops after 60 seconds and returns
+`outcome.status: "partial"` while sessions remain.
 
 ### POST /api/repair/prune-chunk-groups
 
