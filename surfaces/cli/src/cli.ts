@@ -183,10 +183,14 @@ async function configureHarnessHooks(
 		},
 	});
 	if (!connector) throw new Error(`Unsupported harness: ${harness}`);
-	const result = await connectHarness(connector, basePath);
+	const result = await connectHarness(
+		connector,
+		basePath,
+		() => connector.install(basePath),
+		() => recordConnection(connectorRegistryKey(harness)),
+	);
 	console.log(chalk.green(`  ✓ ${result.message}`));
 	for (const warning of result.warnings ?? []) console.warn(chalk.yellow(`  ${warning}`));
-	await recordConnection(connectorRegistryKey(harness));
 }
 
 const __filename = fileURLToPath(import.meta.url);
@@ -724,6 +728,7 @@ registerAuthCommands(program, {
 	afterLogin: (context) =>
 		onboardOrganizationHarnesses(context, {
 			agentsDir: AGENTS_DIR,
+			version: VERSION,
 			interactive: process.stdin.isTTY === true,
 			print: console.log,
 			confirm: async (message) => {
