@@ -413,8 +413,11 @@ Rebuild the generated identity file for each connected harness that reads one
 A file Signet did not generate is left unchanged. When identity is not
 managed, generated files are removed instead.
 
-**Response:** `{ "success": true, "message": "Configs regenerated successfully", "output": "..." }`.
-`output` lists the files written or removed, one per line.
+**Response:** `{ "success": true, "message": "Configs regenerated successfully", "output": "...", "omitted": [] }`.
+`output` lists the files written or removed, one per line. `omitted` names
+identity files Signet could not read or check, which were left out. Returns
+`404` when the workspace has no `AGENTS.md`, and `500` naming any generated file
+that could not be updated.
 
 ## GraphIQ
 
