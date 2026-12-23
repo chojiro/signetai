@@ -1,8 +1,9 @@
-import { lstat, readFile, stat } from "node:fs/promises";
+import { lstat, readdir, readFile, stat } from "node:fs/promises";
 
 import { homedir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import {
+	attemptAsync,
 	DEFAULT_OBSIDIAN_EXCLUDE_GLOBS,
 	LEGACY_OBSIDIAN_CHUNK_SOURCE_TYPE,
 	SOURCE_CHUNK_SOURCE_TYPE,
@@ -13,7 +14,6 @@ import { yieldEvery } from "../../../runtime/concurrency/async-yield";
 import {
 	dbOwnerBatch,
 	dbOwnerQuery,
-	dbOwnerSourceGraphFilePurge,
 	dbOwnerSourceGraphPurge,
 	dbOwnerSourceNativeMemoryIndex,
 	ownerStatement,
@@ -34,6 +34,7 @@ import {
 } from "./sync-state";
 import type { EmbeddingConfig } from "../../../config/memory-config";
 import { hashNormalizedBody } from "../../lifecycle/artifact-body";
+import { purgeSourceItems } from "../../lifecycle/item-purge";
 import { softDeleteArtifactRowsForPath } from "../../lifecycle/memory-lineage";
 import {
 	type SourceEmbeddingFetch,
@@ -41,7 +42,6 @@ import {
 	buildObsidianSourceChunks,
 	indexObsidianSourceEmbeddingsViaOwner,
 	purgeObsidianSourceEmbeddingsViaOwner,
-	purgeObsidianSourceFileEmbeddingsViaOwner,
 	resetObsidianSourceEmbeddingBackoff,
 } from "../obsidian/embeddings";
 import { type ObsidianMarkdownPathIndex, sourceIdForObsidianRoot } from "../obsidian/graph";
@@ -110,7 +110,6 @@ export interface NativeMemoryBridgeOptions {
 	readonly fetchEmbedding?: SourceEmbeddingFetch;
 	readonly yieldEveryFiles?: number;
 	readonly sourceFileDelayMs?: number;
-	readonly sourceCleanupEnabled?: boolean;
 	readonly sourceGraphEnabled?: boolean;
 	readonly maxFilesPerScan?: number;
 	readonly workerOwnedIndexing?: boolean;
@@ -1188,32 +1187,15 @@ export async function removeNativeMemoryFile(
 	signal?: AbortSignal,
 ): Promise<void> {
 	indexed.delete(fingerprintKey(source, filePath, agentId));
-	await softDeleteArtifactRowsForPath(filePath, agentId, undefined, { signal });
-	if (source.harness === "obsidian") {
-		const sourceId = source.sourceId ?? sourceIdForObsidianRoot(source.root);
-		await purgeObsidianSourceFileEmbeddingsViaOwner({
-			sourceId,
-			agentId,
-			root: source.root,
-			filePath,
-			signal,
-		});
-		await dbOwnerSourceGraphFilePurge(
-			{
-				agentId,
-				sourceId,
-				root: source.root,
-				filePath,
-			},
-			{
-				operation: "sources.graph.owner.file-purge",
-				lane: "write",
-				workloadClass: "maintenance",
-				estimatedWorkUnits: 6,
-				signal,
-			},
-		);
-	}
+	if (source.harness !== "obsidian") return softDeleteArtifactRowsForPath(filePath, agentId, undefined, { signal });
+	await purgeSourceItems({
+		sourceId: source.sourceId ?? sourceIdForObsidianRoot(source.root),
+		agentId,
+		sourcePaths: [filePath.replace(/\\/g, "/")],
+		at: new Date().toISOString(),
+		fence: () => !signal?.aborted,
+		vaultRoot: source.root,
+	});
 }
 
 export async function purgeNativeMemorySourceArtifacts(source: NativeMemorySource, agentId?: string): Promise<number> {
@@ -1285,6 +1267,10 @@ function prefixUpperBound(prefix: string): string {
 	return `${prefix}\uffff`;
 }
 
+async function vaultMounted(root: string): Promise<boolean> {
+	return ((await attemptAsync(() => readdir(root))) ?? []).length > 0;
+}
+
 function sourceNeedsProvider(source: NativeMemorySource, options: NativeMemoryBridgeOptions): boolean {
 	return (
 		source.harness === "obsidian" &&
@@ -1332,7 +1318,6 @@ export function startNativeMemoryBridge(
 	options: NativeMemoryBridgeOptions = {},
 ): NativeMemoryBridgeHandle {
 	const bridgeAgentId = resolveBridgeAgentId(options.agentId);
-	const known = new Map<string, Set<string>>();
 	const sourceWorker = createNativeSourceWorker({
 		onScanStarted: () => options.onSourceWorkerScanStarted?.(),
 	});
@@ -1425,6 +1410,8 @@ export function startNativeMemoryBridge(
 			let resumeCheckpointPath = resumePath;
 			const maxFilesPerScan = options.maxFilesPerScan ?? NATIVE_MEMORY_MAX_FILES_PER_SCAN;
 			let scanComplete = true;
+			let scannedFromRoot = true;
+			let unreadable = false;
 			let sourcePaused = false;
 			if (rootExists) {
 				const fileDelayMs = sourceFileDelayMs(source, options);
@@ -1433,6 +1420,7 @@ export function startNativeMemoryBridge(
 					: { cursor: null, frontier: null, complete: true };
 				let cursor = checkpoint.complete ? null : checkpoint.cursor;
 				let frontier = checkpoint.complete ? null : checkpoint.frontier;
+				scannedFromRoot = frontier === null;
 				let pageComplete = false;
 				while (scanned < maxFilesPerScan && !pageComplete) {
 					const page: NativeSourceWorkerPage = await sourceWorker.scan({
@@ -1441,6 +1429,7 @@ export function startNativeMemoryBridge(
 						frontier,
 						pageSize: Math.min(100, maxFilesPerScan - scanned),
 					});
+					unreadable ||= page.unreadable > 0;
 					for (const path of page.permissionDeniedPaths) {
 						recordNativeMemoryPermissionDenied(source, path, agentId);
 					}
@@ -1643,24 +1632,14 @@ export function startNativeMemoryBridge(
 			} else if (sourceNeedsProvider(source, options) && rootExists && scanComplete) {
 				await clearNativeSourceSyncCheckpoint({ agentId, source, signal });
 			}
-			const cleanupAllowed =
-				(options.sourceCleanupEnabled ?? true) &&
-				(!rootExists || scanComplete) &&
-				rejectedCount === 0 &&
-				nativeMemorySourcePermissionHealth(source, agentId).status !== "denied";
-			if (cleanupAllowed) {
+			if (rootExists ? scanComplete && scannedFromRoot && !unreadable : source.harness !== "obsidian") {
 				const currentPaths = new Set([...current].map((file) => file.replace(/\\/g, "/")));
-				for (const file of await activeNativeArtifactPaths(source, agentId, signal)) {
-					if (!currentPaths.has(file.replace(/\\/g, "/"))) await removeNativeMemoryFile(source, file, agentId, signal);
-				}
+				const removed = (await activeNativeArtifactPaths(source, agentId, signal)).filter(
+					(file) => !currentPaths.has(file.replace(/\\/g, "/")),
+				);
+				if (removed.length > 0 && (source.harness !== "obsidian" || (await vaultMounted(source.root))))
+					for (const file of removed) await removeNativeMemoryFile(source, file, agentId, signal);
 			}
-			const previous = known.get(key);
-			if (previous && cleanupAllowed) {
-				for (const file of previous) {
-					if (!current.has(file)) await removeNativeMemoryFile(source, file, agentId, signal);
-				}
-			}
-			known.set(key, current);
 		}
 		lastSyncResult = {
 			status: pausedSources.length > 0 ? "paused" : totalRejected > 0 ? "degraded" : "complete",
