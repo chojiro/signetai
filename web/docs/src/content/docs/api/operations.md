@@ -488,10 +488,12 @@ messages, sets `details.agents` to the number of agents, and uses the first
 `outcome` that is not `completed`. With `x-signet-actor-type: agent`, the
 cooldown and budget are checked again for each agent, so one agent's run can
 cause the rest to be refused with `429` ([#2557](https://github.com/Signet-AI/signetai/issues/2557)). Read `affected` and
-`message` to see whether anything changed before the refusal. If an agent's run
-fails or the database owner is unavailable, the loop stops: the result keeps the
-earlier agents' counts, `details.failedAgent` names that agent, and
-`details.agentsNotReached` lists the agents not attempted.
+`message` to see whether anything changed before the refusal. In a `"scope": "all"`
+request, if an agent's run fails, errors, or finds the database owner
+unavailable, the loop stops. The result keeps the earlier agents' counts and
+reports that agent's `outcome` (`503` with `Retry-After` for an unavailable
+owner), even after an earlier `partial`. `details.failedAgent` names the agent
+and `details.agentsNotReached` lists the agents not attempted.
 
 **Resumable cursors.** relink-entities, backfill-hints, re-embed-migration, and
 prune-generic-entities return an opaque `cursor` string. Send it back unchanged
