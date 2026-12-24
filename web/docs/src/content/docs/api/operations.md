@@ -813,8 +813,9 @@ newest first, and stops after about 10 seconds.
 
 While work remains, `message` says the search stopped early,
 `details.semanticStoppedEarly` is `true`, and `details.cursor` holds a value to
-send as `cursor` in the next request. The search has one time budget; a query
-that runs out of it makes the outcome `partial`. If comparing a memory times
+send as `cursor` in the next request. The search has one time budget;
+running out of it makes the outcome `partial`. A request puts each memory in at
+most one group, so it never removes a memory it just kept. If comparing a memory times
 out, the search stops there and `message` names the memory. The next request
 retries it; if it was the first memory compared, the cursor continues after it.
 Start again without a cursor to retry it then. If the search times out before
