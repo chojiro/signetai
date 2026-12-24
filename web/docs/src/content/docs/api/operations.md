@@ -813,11 +813,13 @@ newest first, and stops after about 10 seconds.
 
 While work remains, `message` says the search stopped early,
 `details.semanticStoppedEarly` is `true`, and `details.cursor` holds a value to
-send as `cursor` in the next request. A query that runs out of time makes the
-outcome `partial`. If comparing a memory times out, the search stops there and
-`message` names the memory. The next request retries it; if it was the first
-memory compared, so it had the full time, the cursor continues after it. Start
-again without a cursor to retry it then.
+send as `cursor` in the next request. The search has one time budget; a query
+that runs out of it makes the outcome `partial`. If comparing a memory times
+out, the search stops there and `message` names the memory. The next request
+retries it; if it was the first memory compared, the cursor continues after it.
+Start again without a cursor to retry it then. If the search times out before
+any memory is compared or passed, `details.cursor` is `null` and the reason says
+the search did not start: repeat the same request.
 
 A memory is left alone if, while the run is in progress, it is rewritten or
 pinned, or its embedding changes so that it is no longer similar enough. A
