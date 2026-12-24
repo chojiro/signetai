@@ -1,5 +1,6 @@
 import type { Command } from "commander";
 import {
+	type ForegroundDaemonOptions,
 	type LogOptions,
 	type PathOptions,
 	type RestartOptions,
@@ -15,6 +16,7 @@ interface DaemonDeps {
 	readonly doPause: (options?: PathOptions) => Promise<void>;
 	readonly doRestart: (options?: RestartOptions) => Promise<void>;
 	readonly doResume: (options?: PathOptions) => Promise<void>;
+	readonly doRun: (options: ForegroundDaemonOptions) => Promise<void>;
 	readonly doStart: (options?: StartOptions) => Promise<void>;
 	readonly doStop: (options?: PathOptions) => Promise<void>;
 	readonly showLogs: (options: LogOptions) => Promise<void>;
@@ -26,6 +28,14 @@ export function registerDaemonCommands(program: Command, deps: DaemonDeps): void
 
 	const start = daemonCmd.command("start").description("Start the daemon").action(deps.doStart);
 	withRuntime(withPath(start));
+
+	const run = daemonCmd
+		.command("run")
+		.description("Run the daemon in the foreground for a supervising process")
+		.requiredOption("-p, --path <path>", "Base path for agent files")
+		.requiredOption("--port <port>", "Loopback TCP port (1-65535)")
+		.option("--ready-fd <fd>", "Inherited file descriptor for the JSON listening handshake");
+	run.action(deps.doRun);
 
 	const stop = daemonCmd.command("stop").description("Stop the daemon").action(deps.doStop);
 	withPath(stop);

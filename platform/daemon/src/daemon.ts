@@ -128,6 +128,12 @@ import { completeFtsStartupRecovery } from "./fts-startup-recovery";
 import { type EmbeddingTrackerHandle, startEmbeddingTracker } from "./embedding-tracker";
 import { initFeatureFlags } from "./feature-flags";
 import { writeFileIfChangedAsync } from "./file-sync";
+import {
+	createForegroundLifecycle,
+	FOREGROUND_READY_FD_ENV,
+	type ForegroundLifecycle,
+	parseForegroundReadyFd,
+} from "./foreground-lifecycle";
 import { createSignetHttpServer } from "./http-server";
 import { syncAgentWorkspaces } from "./identity-sync";
 import {
@@ -363,6 +369,7 @@ let heartbeatTimer: ReturnType<typeof setInterval> | undefined;
 let restartedHeartbeatPending = false;
 let telemetryTransition = Promise.resolve();
 let checkpointPruneTimer: ReturnType<typeof setInterval> | undefined;
+let foregroundLifecycle: ForegroundLifecycle | null = null;
 
 function armMigrationIntegrityWriteBlock(): void {
 	migrationIntegrityWritesBlocked = true;
@@ -2123,6 +2130,8 @@ async function startPipelineRuntime(memoryCfg: ResolvedMemoryConfig, telemetry?:
 queueMicrotask(() => setRestartPipelineRuntime(restartPipelineRuntime));
 
 async function cleanup() {
+	foregroundLifecycle?.close();
+	foregroundLifecycle = null;
 	const vacuumConversionWorker = vacuumConversionHandle;
 	vacuumConversionHandle = null;
 	const vacuumConversionStop = vacuumConversionWorker?.stop() ?? Promise.resolve();
@@ -2429,6 +2438,15 @@ async function main() {
 	const workspace = preflightWorkspace();
 	if (workspace.status === "missing" || workspace.status === "incomplete") {
 		console.error(formatWorkspacePreflightError(workspace));
+		logger.shutdown(false);
+		process.exitCode = 1;
+		return;
+	}
+	let foregroundReadyFd: number | null = null;
+	try {
+		foregroundReadyFd = parseForegroundReadyFd(process.env[FOREGROUND_READY_FD_ENV]);
+	} catch (error) {
+		console.error(`Signet cannot start: ${error instanceof Error ? error.message : String(error)}`);
 		logger.shutdown(false);
 		process.exitCode = 1;
 		return;
@@ -3065,6 +3083,27 @@ async function main() {
 			port: info.port,
 		});
 		logger.info("daemon", "Daemon ready");
+		if (foregroundReadyFd !== null && foregroundLifecycle === null && !shuttingDown) {
+			let lifecycle: ForegroundLifecycle | null = null;
+			try {
+				lifecycle = createForegroundLifecycle({
+					readyFd: foregroundReadyFd,
+					workspace: AGENTS_DIR,
+					onShutdown: () => requestShutdown("parent:shutdown", 0),
+				});
+				lifecycle.announceListening(info);
+				foregroundLifecycle = lifecycle;
+			} catch (error) {
+				lifecycle?.close();
+				logger.error(
+					"daemon",
+					"Foreground lifecycle handshake failed",
+					error instanceof Error ? error : new Error(String(error)),
+				);
+				requestShutdown("foreground:handshake-failed", 1, error);
+				return;
+			}
+		}
 		const migrationBackupPendingAtReady = pendingMigrationBackupPath(MEMORY_DB) !== null;
 		if (
 			releaseDeferredRuntimeGateIfSafe(deferredRuntimeGate, {

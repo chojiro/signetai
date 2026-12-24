@@ -27,6 +27,34 @@ curl -fsS http://127.0.0.1:3850/health/ready
 
 `/health/live` is a cheap process liveness probe. `/health/ready` includes readiness gates and can return a non-success response while the daemon is still starting or a required subsystem is unavailable.
 
+## Supervised foreground process
+
+A parent process can own the daemon in a foreground child with:
+
+```bash
+signet daemon run --path /path/to/workspace --port 43127 --ready-fd 3
+```
+
+This command stays in the current process and does not detach, register a service, or adopt an existing daemon. The workspace must already be initialized. `--port` must be an integer from 1 through 65535, and the command binds `127.0.0.1` rather than using the workspace's network mode.
+
+For a supervised run, the parent must pipe stdin and create the inherited ready channel at the given descriptor. With Node's `child_process.spawn`, this corresponds to `stdio: ["pipe", "inherit", "inherit", "pipe"]`. After workspace initialization and a successful listener bind, the daemon writes exactly one newline-delimited JSON line to that channel:
+
+```json
+{"protocol":1,"event":"listening","pid":1234,"workspace":"/path/to/workspace","endpoint":"http://127.0.0.1:43127","controlToken":"<random per-process token>"}
+```
+
+The message reports the bound address returned by the server. `event: "listening"` does not mean `/health/ready` is successful; the parent must still poll readiness and perform an authenticated recall. Keep `controlToken` in memory and never log it.
+
+To ask for graceful shutdown, write one newline-delimited JSON command to the child's stdin:
+
+```json
+{"protocol":1,"command":"shutdown","controlToken":"<token from the listening message>"}
+```
+
+The daemon ignores commands with a missing or incorrect token. A matching command runs the same graceful cleanup path as a signal and exits with code 0. The parent should wait for the child to exit and use a bounded forced termination only as an error fallback. Without `--ready-fd`, `signet daemon run` still stays in the foreground, but it exposes no handshake or stdin control channel.
+
+The lifecycle channel is local to the parent-child process relationship and does not change HTTP authentication. Continue to use `auth.mode: team` and scoped API keys for HTTP requests.
+
 ## Network binding
 
 `SIGNET_PORT` defaults to `3850`. `SIGNET_BIND` controls the listening interface. `SIGNET_HOST` is the daemon's local-call host. `SIGNET_PATH` selects the workspace for the process.

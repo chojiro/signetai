@@ -136,6 +136,7 @@ grouped form is the preferred surface.
 signet daemon start
 signet daemon start --runtime bun-js
 signet daemon start --runtime compiled
+signet daemon run --path ./workspace --port 43127 --ready-fd 3
 signet daemon stop
 signet daemon restart
 signet daemon status
@@ -165,6 +166,17 @@ for service-manager launches.
 ```
 
 Top-level alias: `signet start`
+
+### `signet daemon run`
+
+Run the daemon attached to the current process for a parent process that will
+own its lifecycle. This path requires an initialized workspace and an explicit
+loopback port; it does not detach or start a service.
+
+Use `--ready-fd <fd>` with an inherited pipe to receive the one-line listening
+handshake, then send the matching token over stdin for graceful shutdown. See
+[Supervised foreground process](/daemon/#supervised-foreground-process) for the
+pipe setup and message format.
 
 ### `signet daemon stop`
 

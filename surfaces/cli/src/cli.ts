@@ -79,6 +79,7 @@ import {
 	showLogs,
 } from "./features/daemon.js";
 import { buildDesktopFromSource, installDesktopFromSource } from "./features/desktop.js";
+import { runForegroundDaemon } from "./features/foreground-daemon.js";
 import { getStatusReport, showDoctor, showStatus } from "./features/health.js";
 import { importFromGitHub } from "./features/import.js";
 import { installNativeBinary, printNativeInstallResult } from "./features/native-install.js";
@@ -976,6 +977,7 @@ registerDaemonCommands(program, {
 	doPause: (options) => doPause(options, daemonDeps),
 	doRestart: (options) => doRestart(options, daemonDeps),
 	doResume: (options) => doResume(options, daemonDeps),
+	doRun: (options) => runForegroundDaemon({ ...options, path: normalizeAgentPath(options.path) }),
 	doStart: (options) => doStart(options, daemonDeps),
 	doStop: (options) => doStop(options, daemonDeps),
 	showLogs: (options) => showLogs(options, daemonDeps),
