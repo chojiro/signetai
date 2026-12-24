@@ -69,4 +69,29 @@ describe("CLI preAction effects", () => {
 		await program.parseAsync(["node", "signet", "remember"]);
 		expect(calls).toEqual(["record:remember", "flush:test-version", "sync:true"]);
 	});
+
+	it("does not touch the default workspace before daemon run selects its own", async () => {
+		const calls: string[] = [];
+		const program = new Command().name("signet");
+		registerCliPreAction(program, {
+			agentsDir: process.cwd(),
+			version: "test-version",
+			recordCommandInvoked: (_agentsDir, name) => calls.push(`record:${name}`),
+			flushCliTelemetry: async (_agentsDir, version) => {
+				calls.push(`flush:${version}`);
+			},
+			ensureOpenClawPluginPackage: async (_agentsDir, options) => {
+				calls.push(`sync:${options.silent}`);
+				return undefined;
+			},
+		});
+		program
+			.command("daemon")
+			.command("run")
+			.action(() => {});
+
+		await program.parseAsync(["node", "signet", "daemon", "run"]);
+
+		expect(calls).toEqual([]);
+	});
 });

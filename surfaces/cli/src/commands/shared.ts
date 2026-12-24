@@ -11,6 +11,12 @@ export interface RuntimeOptions {
 
 export interface StartOptions extends PathOptions, RuntimeOptions {}
 
+export interface ForegroundDaemonOptions {
+	readonly path: string;
+	readonly port: string;
+	readonly readyFd?: string;
+}
+
 export interface StatusOptions extends PathOptions {
 	json?: boolean;
 }

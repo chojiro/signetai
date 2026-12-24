@@ -142,6 +142,12 @@ import { type EmbeddingTrackerHandle, startEmbeddingTracker } from "./embeddings
 import { initFeatureFlags } from "./config/feature-flags";
 import { writeFileIfChangedAsync } from "./sources/providers/filesystem/file-sync";
 import { completeFtsStartupRecovery } from "./db/integrity/fts-startup-recovery";
+import {
+	createForegroundLifecycle,
+	FOREGROUND_READY_FD_ENV,
+	type ForegroundLifecycle,
+	parseForegroundReadyFd,
+} from "./foreground-lifecycle";
 import { stopHarnessHealth } from "./harness/health/health";
 import {
 	getSynthesisWorker as getSynthesisRenderWorker,
@@ -434,6 +440,7 @@ let heartbeatTimer: ReturnType<typeof setInterval> | undefined;
 let restartedHeartbeatPending = false;
 let telemetryTransition = Promise.resolve();
 let checkpointPruneTimer: ReturnType<typeof setInterval> | undefined;
+let foregroundLifecycle: ForegroundLifecycle | null = null;
 
 function armMigrationIntegrityWriteBlock(): void {
 	migrationIntegrityWritesBlocked = true;
@@ -2173,6 +2180,8 @@ async function startPipelineRuntime(memoryCfg: ResolvedMemoryConfig, telemetry?:
 queueMicrotask(() => setRestartPipelineRuntime(restartPipelineRuntime));
 
 async function cleanup() {
+	foregroundLifecycle?.close();
+	foregroundLifecycle = null;
 	let organizationShutdownError: Error | null = null;
 	const vacuumConversionWorker = vacuumConversionHandle;
 	vacuumConversionHandle = null;
@@ -2491,6 +2500,15 @@ async function main() {
 	const workspace = preflightWorkspace();
 	if (workspace.status === "missing" || workspace.status === "incomplete") {
 		console.error(formatWorkspacePreflightError(workspace));
+		logger.shutdown(false);
+		process.exitCode = 1;
+		return;
+	}
+	let foregroundReadyFd: number | null = null;
+	try {
+		foregroundReadyFd = parseForegroundReadyFd(process.env[FOREGROUND_READY_FD_ENV]);
+	} catch (error) {
+		console.error(`Signet cannot start: ${error instanceof Error ? error.message : String(error)}`);
 		logger.shutdown(false);
 		process.exitCode = 1;
 		return;
@@ -3274,6 +3292,27 @@ async function main() {
 			port: info.port,
 		});
 		logger.info("daemon", "Daemon ready");
+		if (foregroundReadyFd !== null && foregroundLifecycle === null && !shuttingDown) {
+			let lifecycle: ForegroundLifecycle | null = null;
+			try {
+				lifecycle = createForegroundLifecycle({
+					readyFd: foregroundReadyFd,
+					workspace: AGENTS_DIR,
+					onShutdown: () => requestShutdown("parent:shutdown", 0),
+				});
+				lifecycle.announceListening(info);
+				foregroundLifecycle = lifecycle;
+			} catch (error) {
+				lifecycle?.close();
+				logger.error(
+					"daemon",
+					"Foreground lifecycle handshake failed",
+					error instanceof Error ? error : new Error(String(error)),
+				);
+				requestShutdown("foreground:handshake-failed", 1, error);
+				return;
+			}
+		}
 		void reconcileSupervisedRestart().catch((error: unknown) =>
 			logger.error("daemon", "Restart completion could not be recorded", error instanceof Error ? error : undefined),
 		);

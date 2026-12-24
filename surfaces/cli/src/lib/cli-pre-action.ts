@@ -29,6 +29,7 @@ export function registerCliPreAction(program: Command, deps: CliPreActionDeps): 
 
 		if (actionCommand.name() === "signet" || topLevelCommand === "") return;
 		if (["hook", "setup", "migration"].includes(topLevelCommand)) return;
+		if (topLevelCommand === "daemon" && actionCommand.name() === "run") return;
 		if (!existsSync(deps.agentsDir)) return;
 
 		await deps.recordCommandInvoked(deps.agentsDir, topLevelCommand);
