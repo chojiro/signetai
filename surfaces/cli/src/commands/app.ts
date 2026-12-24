@@ -140,6 +140,7 @@ export function registerAppCommands(program: Command, deps: AppDeps): void {
 		.option("--file <path>", "Apply a setup plan from a JSON file (headless, no prompts)")
 		.option("--json <plan>", "Apply an inline setup plan JSON string (headless, no prompts)")
 		.option("--dry-run", "Resolve and print the setup plan, then exit without applying")
+		.option("--skip-start", "Initialize a fresh plan without starting a daemon")
 		.option(
 			"--enable-dreaming",
 			"Enable background memory consolidation for an existing workspace (fresh setups default on and ask during provider/model onboarding)",

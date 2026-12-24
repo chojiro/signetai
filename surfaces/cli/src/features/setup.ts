@@ -420,7 +420,7 @@ async function applySetupOptions(options: SetupWizardOptions, deps: SetupDeps): 
 			);
 		}
 		const context = await buildHeadlessApplyContext(options, basePath, plan, deps, existing.agentsDir);
-		await runFreshSetup(plan, context, deps);
+		await runFreshSetup(plan, context, deps, options.skipStart === true);
 		return;
 	}
 	if (!options.nonInteractive && !process.stdin.isTTY) {

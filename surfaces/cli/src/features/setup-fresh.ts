@@ -87,7 +87,7 @@ export async function runDashboardSetupBootstrap(
 	printSetupProtectionSummary(protection);
 }
 
-export async function runFreshSetup(plan: SetupPlan, context: SetupApplyContext, deps: SetupDeps): Promise<void> {
+export async function runFreshSetup(plan: SetupPlan, context: SetupApplyContext, deps: SetupDeps, skipStart = false): Promise<void> {
 	const spinner = ora("Setting up Signet...").start();
 	let graphiqInstalled = false;
 
@@ -347,11 +347,13 @@ export async function runFreshSetup(plan: SetupPlan, context: SetupApplyContext,
 		let daemonStarted: boolean;
 		if (remoteDaemon) {
 			daemonStarted = true;
-		} else {
+		} else if (!skipStart) {
 			spinner.text = "Starting daemon...";
 			daemonStarted = await deps.startDaemon(context.basePath);
 			if (!daemonStarted)
 				throw new Error("Could not start Signet. Your workspace was saved; run signet doctor, then retry setup.");
+		} else {
+			daemonStarted = false;
 		}
 
 		if (!remoteDaemon && daemonStarted && plan.embeddingProvider === "native") {
