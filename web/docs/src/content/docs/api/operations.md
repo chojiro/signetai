@@ -811,12 +811,17 @@ newest first, and stops after about 10 seconds.
 
 While work remains, `message` says the search stopped early,
 `details.semanticStoppedEarly` is `true`, and `details.cursor` holds a value to
-send as `cursor` in the next request. If comparing a memory times out, the
-search stops there: the outcome is `partial`, `message` names the memory, and
-the cursor continues after it. Start again without a cursor to retry it.
+send as `cursor` in the next request. A query that runs out of time makes the
+outcome `partial`. If comparing a memory times out, the search stops there and
+`message` names the memory. The next request retries it; if it was the first
+memory compared, so it had the full time, the cursor continues after it. Start
+again without a cursor to retry it then.
 
-A memory rewritten while the run is in progress is left alone. If the database
-owner is unavailable, the request reports `unavailable` and changes nothing.
+A memory is left alone if, while the run is in progress, it is rewritten or
+pinned, or its embedding changes so that it is no longer similar enough. A
+memory with no stored owner is never merged with an owned one. If the database
+owner is unavailable during the similarity search, the request reports
+`unavailable` and changes nothing.
 
 `cursor` needs `semanticEnabled` and a single agent. With `"scope": "all"`,
 `details.cursors` maps each unfinished agent to its cursor; continue each one
