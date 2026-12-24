@@ -37,6 +37,7 @@ export interface SetupWizardOptions {
 	json?: string;
 	dryRun?: boolean;
 	enableDreaming?: boolean;
+	skipStart?: boolean;
 	agent?: string[];
 	remoteUrl?: string;
 	obsidianSource?: string[];
