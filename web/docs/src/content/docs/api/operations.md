@@ -976,7 +976,8 @@ again against the dead-memory rule as it is deleted: pinned memories, other
 agents' memories, and memories that no longer qualify are skipped.
 
 **Query parameters**: `maxConfidence` and `maxAccessDays`, with the same
-defaults and limits as the list route. Pass the values you listed with.
+defaults and limits as the list route. A blank value means the default. Pass the
+values you listed with.
 
 **Request body**: `{ "ids": ["mem-1", "mem-2"], "agentId": "default" }`. `ids`
 must be a non-empty array of at most 500 non-empty strings; otherwise `400`.
